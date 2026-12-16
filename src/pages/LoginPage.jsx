@@ -53,6 +53,10 @@ export default function LoginPage() {
 
             <div className="bg-white p-6 sm:p-10 rounded-xl shadow-lg w-full max-w-md">
 
+                <p className="mx-auto mb-4 w-fit rounded-full bg-emerald-100 px-4 py-1 text-sm font-semibold text-emerald-800">
+                    Bienvenue sur E-Cash
+                </p>
+
                 <h1 className="text-3xl font-bold text-center mb-2">
 
                     Gestion des Caisses
