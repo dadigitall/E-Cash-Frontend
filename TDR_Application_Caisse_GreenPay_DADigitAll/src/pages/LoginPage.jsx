@@ -59,6 +59,10 @@ export default function LoginPage() {
         </Link>
       }
     >
+      <p className="mb-4 w-fit rounded-full bg-emerald-100 px-4 py-1 text-sm font-semibold text-emerald-800">
+        Bienvenue sur E-Cash
+      </p>
+
       {error && <Alert>{error}</Alert>}
 
       <form onSubmit={handleLogin} className="space-y-5">
