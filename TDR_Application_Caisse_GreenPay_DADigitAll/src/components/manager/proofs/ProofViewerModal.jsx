@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, FileText, X } from "lucide-react";
+import { Check, Download, X, XCircle } from "lucide-react";
 
 import api from "../../../services/api";
-import { ghostBtnClass, primaryBtnClass } from "../../ui/styles";
+import { fcfa } from "../../ui/DashboardKit";
+import { Callout, EmojiBadge } from "../../ui/Kit";
+import { dangerGhostBtnClass, primaryBtnClass, successBtnClass } from "../../ui/styles";
 
 /*
   preuve  : l'objet preuve (avec id) ou null
@@ -89,6 +91,7 @@ export default function ProofViewerModal({
 
   const estImage = type.startsWith("image/");
   const estPdf = type === "application/pdf";
+  const demande = preuve.demande ?? {};
 
   return (
     <div
@@ -96,31 +99,32 @@ export default function ProofViewerModal({
       aria-modal="true"
       aria-labelledby="proof-title"
       translate="no"
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-ink/55 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.97 }}
+        initial={{ opacity: 0, y: 26, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
+        transition={{ type: "spring", stiffness: 320, damping: 28 }}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-surface text-ink shadow-2xl"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] bg-surface text-ink shadow-[0_40px_80px_-30px_rgba(10,20,40,0.6)]"
       >
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1.5 animate-gradient bg-linear-to-r from-brand via-accent to-brand bg-[length:200%_100%]"
+        />
+
         {/* En-tête */}
-        <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-5 sm:px-6">
-          <div className="flex items-start gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
-              <FileText size={22} />
-            </span>
-            <div>
-              <h2
-                id="proof-title"
-                className="text-xl font-semibold tracking-tight"
-              >
-                Preuve de dépense
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-7">
+          <div className="flex min-w-0 items-start gap-4">
+            <EmojiBadge emoji="🔎" size="md" />
+            <div className="min-w-0">
+              <h2 id="proof-title" className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+                Justificatif de dépense
               </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                Vérifiez la pièce avant de valider.
+              <p className="mt-0.5 truncate text-sm text-muted">
+                {demande.motif ? `🎯 ${demande.motif}` : "Vérifiez la pièce avant de valider."}
+                {demande.user?.name ? ` · ${demande.user.name}` : ""}
               </p>
             </div>
           </div>
@@ -129,72 +133,84 @@ export default function ProofViewerModal({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-brand-soft hover:text-ink"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:rotate-90 hover:bg-brand-soft hover:text-ink"
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Contenu */}
-        <div className="min-h-[200px] flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
-          {loading && (
-            <p className="py-16 text-center text-muted">Chargement…</p>
+        {/* Repères de contrôle */}
+        <div className="flex flex-wrap gap-2 border-b border-line bg-canvas/60 px-5 py-3 text-sm sm:px-7">
+          <span className="rounded-full bg-surface px-3 py-1 font-semibold ring-1 ring-line">
+            🧾 Déclaré : <span className="num">{fcfa(preuve.montant_declare)} FCFA</span>
+          </span>
+          {demande.montant_estime != null && (
+            <span className="rounded-full bg-surface px-3 py-1 text-muted ring-1 ring-line">
+              📝 Estimé : <span className="num">{fcfa(demande.montant_estime)} FCFA</span>
+            </span>
           )}
+          <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-800 ring-1 ring-sky-200">
+            ✔️ Vérifiez : date, montant total, nom du fournisseur
+          </span>
+        </div>
 
-          {erreur && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-            >
-              {erreur}
+        {/* Contenu */}
+        <div className="min-h-[220px] flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
+          {loading && (
+            <div className="grid place-items-center gap-3 py-16 text-muted">
+              <motion.span
+                aria-hidden
+                className="text-4xl"
+                animate={{ rotate: [0, 15, -15, 0], y: [0, -6, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity }}
+              >
+                📄
+              </motion.span>
+              Chargement du justificatif…
             </div>
           )}
 
+          {erreur && <Callout tone="danger">{erreur}</Callout>}
+
           {url && estImage && (
-            <img
+            <motion.img
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
               src={url}
-              alt="Preuve de dépense"
-              className="mx-auto max-h-[60dvh] w-auto max-w-full rounded-xl object-contain"
+              alt="Justificatif de dépense"
+              className="mx-auto max-h-[58dvh] w-auto max-w-full rounded-2xl object-contain shadow-lg ring-1 ring-black/5"
             />
           )}
 
           {url && estPdf && (
-            <iframe
-              src={url}
-              title="Preuve de dépense"
-              className="h-[60dvh] w-full rounded-xl border border-line"
-            />
+            <iframe src={url} title="Justificatif de dépense" className="h-[58dvh] w-full rounded-2xl border border-line bg-white" />
           )}
 
           {url && !estImage && !estPdf && (
-            <a href={url} download className={primaryBtnClass}>
-              Télécharger le fichier
-            </a>
+            <div className="grid place-items-center gap-4 py-10 text-center">
+              <span aria-hidden className="text-5xl">📦</span>
+              <p className="text-sm text-muted">Ce format ne peut pas être affiché directement.</p>
+              <a href={url} download className={primaryBtnClass}>
+                <Download size={17} /> Télécharger le fichier
+              </a>
+            </div>
           )}
         </div>
 
         {/* Pied : actions */}
         {(onValidate || onReject) && (
-          <div className="flex flex-col-reverse gap-3 border-t border-line bg-surface px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+          <div className="flex flex-col-reverse gap-3 border-t border-line bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
+            <p className="mr-auto hidden text-xs text-muted sm:block">⌨️ Échap pour fermer</p>
             {onReject && (
-              <button
-                type="button"
-                disabled={action}
-                onClick={() => agir(onReject)}
-                className={ghostBtnClass}
-              >
+              <button type="button" disabled={action} onClick={() => agir(onReject)} className={dangerGhostBtnClass}>
+                <XCircle size={17} />
                 Rejeter
               </button>
             )}
             {onValidate && (
-              <button
-                type="button"
-                disabled={action}
-                onClick={() => agir(onValidate)}
-                className={`${primaryBtnClass} inline-flex items-center justify-center gap-2`}
-              >
-                <Check size={18} />
-                Valider
+              <button type="button" disabled={action} onClick={() => agir(onValidate)} className={successBtnClass}>
+                <Check size={18} strokeWidth={2.6} />
+                Valider le justificatif
               </button>
             )}
           </div>

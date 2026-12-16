@@ -1,29 +1,27 @@
 import ProofCard from "./ProofCard";
+import { EmptyState, Panel } from "../../ui/Kit";
 
-export default function PendingProofs({
-  preuves = [],
-  onValidate,
-  onReject,
-  onView,
-}) {
+export default function PendingProofs({ preuves = [], onValidate, onReject, onView }) {
   return (
-    <div className="rounded-xl bg-white p-4 shadow sm:p-6">
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold">Preuves à vérifier</h2>
-        <p className="text-gray-500">
-          Vérifiez les justificatifs déposés par les employés.
-        </p>
-      </div>
-
+    <Panel
+      emoji="🧾"
+      title="Justificatifs à vérifier"
+      description="Ouvrez chaque pièce, comparez le montant déclaré puis validez ou rejetez."
+      count={preuves.length}
+    >
       {preuves.length === 0 ? (
-        <div className="py-10 text-center text-gray-500">
-          Aucune preuve en attente.
-        </div>
+        <EmptyState
+          compact
+          emoji="🕵️"
+          title="Aucun justificatif en attente"
+          description="Quand un employé dépose un reçu ou une facture, il apparaît ici pour vérification."
+        />
       ) : (
-        <div className="space-y-4">
-          {preuves.map((preuve) => (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {preuves.map((preuve, i) => (
             <ProofCard
               key={preuve.id}
+              index={i}
               preuve={preuve}
               onValidate={onValidate}
               onReject={onReject}
@@ -32,6 +30,6 @@ export default function PendingProofs({
           ))}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

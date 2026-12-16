@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { useAuth } from "../context/AuthContext";
-import { COMPANIES, resolveCompany } from "./companies";
+import { COMPANIES, normaliser, resolveCompany } from "./companies";
 
 const CompanyContext = createContext({
   key: "neutral",
@@ -14,13 +14,21 @@ const CompanyContext = createContext({
   setForced: () => {},
 });
 
-// À placer DANS <AuthProvider> (il lit useAuth().user).
+// Rôles qui voient les deux entreprises : thème neutre sur toutes leurs pages
+const ROLES_TRANSVERSES = ["gestionnaire", "superviseur"];
+
+// À placer DANS <AuthProvider>.
 export function CompanyThemeProvider({ children }) {
-  const { user } = useAuth();
+  const ctx = useAuth();
+  // Le contexte expose { auth: { user, role… } } (ancienne forme : { user })
+  const user = ctx?.auth?.user ?? ctx?.user ?? null;
+  const role = normaliser(ctx?.auth?.role ?? user?.role ?? user?.poste?.role ?? "");
+
   const [forced, setForced] = useState(null);
 
-  // "forced" permet à une page (manager, superviseur) d'imposer le thème neutre
-  const key = forced ?? resolveCompany(user);
+  const key =
+    forced ??
+    (ROLES_TRANSVERSES.includes(role) ? "neutral" : resolveCompany(user));
 
   useLayoutEffect(() => {
     const root = document.documentElement;

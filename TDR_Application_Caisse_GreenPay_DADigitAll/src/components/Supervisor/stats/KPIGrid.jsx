@@ -22,6 +22,8 @@ export default function KPIGrid({ stats = {}, caisses = [] }) {
         <Reveal>
           <BalanceCard
             label="Solde total"
+            emoji="🏦"
+            caption="Somme de toutes les caisses, toutes entreprises confondues"
             value={solde}
             ratio={ratio}
             ratioLabel={
@@ -37,6 +39,9 @@ export default function KPIGrid({ stats = {}, caisses = [] }) {
             value={entrees}
             unit="FCFA"
             icon={ArrowDownLeft}
+            emoji="📥"
+            tone="green"
+            hint="Approvisionnements et remboursements reçus"
           />
         </Reveal>
         <Reveal delay={0.16}>
@@ -45,12 +50,18 @@ export default function KPIGrid({ stats = {}, caisses = [] }) {
             value={sorties}
             unit="FCFA"
             icon={ArrowUpRight}
+            emoji="📤"
+            tone="red"
+            hint="Demandes payées et prêts accordés"
           />
         </Reveal>
       </div>
 
       {caisses.length > 0 && (
         <Reveal delay={0.24}>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <span aria-hidden>🗃️</span> Détail par caisse
+          </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {caisses.map((caisse) => {
               const key = companyFromName(caisse.entreprise?.nom ?? caisse.nom);
@@ -58,18 +69,18 @@ export default function KPIGrid({ stats = {}, caisses = [] }) {
                 <li
                   key={caisse.id ?? caisse.nom}
                   data-company={key ?? undefined}
-                  className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4"
+                  className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-26px_var(--glow)]"
                 >
                   {key ? (
                     <CompanyLogo companyKey={key} size={44} />
                   ) : (
-                    <span className="size-11 rounded-2xl bg-brand-soft" />
+                    <span aria-hidden className="grid size-11 place-items-center rounded-2xl bg-brand-soft text-xl">🏦</span>
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink">
                       {caisse.nom}
                     </p>
-                    <p className="text-sm text-muted">Solde actuel</p>
+                    <p className="text-sm text-muted">{Number(caisse.solde) > 0 ? "💳 Solde actuel" : "🪫 Caisse vide"}</p>
                   </div>
                   <p className="font-bold tabular-nums text-brand">
                     {fcfa(caisse.solde)}{" "}

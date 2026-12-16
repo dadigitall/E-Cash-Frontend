@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Mail, UserPlus, X } from "lucide-react";
+import { Check, Loader2, Mail, User, UserPlus, X } from "lucide-react";
 
 import api from "../../services/api";
 import { CompanyLogo } from "../ui/DashboardKit";
 import PosteSelect from "../ui/PosteSelect";
 import { Field, inputClass } from "../auth/AuthShell";
 import { ghostBtnClass, primaryBtnClass } from "../ui/styles";
+import { Callout, EmojiBadge } from "../ui/Kit";
 import { companyFromName } from "../../theme/companies";
 
 const CREATE_USER_ENDPOINT = "/users";
@@ -30,15 +31,15 @@ const POSTES_PAR_DEFAUT = [
 ];
 
 const INDICATIFS = [
-  { code: "229", pays: "BJ" },
-  { code: "228", pays: "TG" },
-  { code: "225", pays: "CI" },
-  { code: "221", pays: "SN" },
-  { code: "226", pays: "BF" },
-  { code: "227", pays: "NE" },
-  { code: "223", pays: "ML" },
-  { code: "234", pays: "NG" },
-  { code: "33", pays: "FR" },
+  { code: "229", pays: "BJ", drapeau: "🇧🇯" },
+  { code: "228", pays: "TG", drapeau: "🇹🇬" },
+  { code: "225", pays: "CI", drapeau: "🇨🇮" },
+  { code: "221", pays: "SN", drapeau: "🇸🇳" },
+  { code: "226", pays: "BF", drapeau: "🇧🇫" },
+  { code: "227", pays: "NE", drapeau: "🇳🇪" },
+  { code: "223", pays: "ML", drapeau: "🇲🇱" },
+  { code: "234", pays: "NG", drapeau: "🇳🇬" },
+  { code: "33", pays: "FR", drapeau: "🇫🇷" },
 ];
 
 const FORM_VIDE = {
@@ -186,30 +187,32 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
       aria-modal="true"
       aria-labelledby="add-user-title"
       translate="no"
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-md"
     >
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.97 }}
+        initial={{ opacity: 0, y: 26, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-surface text-ink shadow-2xl"
+        transition={{ type: "spring", stiffness: 320, damping: 28 }}
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] bg-surface text-ink shadow-[0_40px_80px_-30px_rgba(10,20,40,0.55)]"
       >
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1.5 animate-gradient bg-linear-to-r from-brand via-accent to-brand bg-[length:200%_100%]"
+        />
         {/* En-tête */}
-        <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-5 sm:px-6">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-7">
           <div className="flex items-start gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
-              <UserPlus size={22} />
-            </span>
+            <EmojiBadge emoji="🧑‍💼" size="md" />
             <div>
               <h2
                 id="add-user-title"
-                className="text-xl font-semibold tracking-tight"
+                className="font-display text-xl font-bold tracking-tight sm:text-2xl"
               >
                 Ajouter un utilisateur
               </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                Un email sera envoyé afin que l'employé définisse son mot de
-                passe.
+              <p className="mt-1 text-sm text-muted">
+                📨 L'employé recevra un email pour choisir son mot de passe et
+                activer son compte.
               </p>
             </div>
           </div>
@@ -218,7 +221,7 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-brand-soft hover:text-ink"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:rotate-90 hover:bg-brand-soft hover:text-ink"
           >
             <X size={20} />
           </button>
@@ -227,16 +230,35 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
         {cree ? (
           /* ---------- Succès ---------- */
           <div className="flex flex-col items-center px-4 py-10 text-center sm:px-6">
-            <motion.span
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", stiffness: 260, damping: 16 }}
-              className="grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600"
-            >
-              <Check size={32} strokeWidth={3} />
-            </motion.span>
+            <div className="relative">
+              {["🎉", "✨", "🎊", "⭐"].map((e, i) => (
+                <motion.span
+                  key={e}
+                  aria-hidden
+                  className="absolute left-1/2 top-1/2 text-2xl"
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+                  animate={{
+                    x: [0, (i % 2 ? 1 : -1) * (40 + i * 12)],
+                    y: [0, -50 + i * 18],
+                    opacity: [0, 1, 0],
+                    scale: [0.4, 1.2, 0.8],
+                  }}
+                  transition={{ duration: 1.3, delay: 0.15 + i * 0.08 }}
+                >
+                  {e}
+                </motion.span>
+              ))}
+              <motion.span
+                initial={{ scale: 0, rotate: -40 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 260, damping: 14 }}
+                className="relative grid size-20 place-items-center rounded-[1.6rem] bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_18px_30px_-14px_rgba(16,185,129,0.7)]"
+              >
+                <Check size={38} strokeWidth={3} />
+              </motion.span>
+            </div>
 
-            <h3 className="mt-5 text-lg font-semibold">Utilisateur créé</h3>
+            <h3 className="mt-6 font-display text-2xl font-bold">Utilisateur créé 🎉</h3>
             <p className="mt-1 max-w-sm text-sm text-muted">
               {`${cree.nom} va recevoir un email à ${cree.email} pour définir son mot de passe.`}
             </p>
@@ -250,7 +272,7 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
                   setCree(null);
                 }}
               >
-                Ajouter un autre
+                <UserPlus size={17} /> Ajouter un autre
               </button>
               <button
                 type="button"
@@ -267,28 +289,39 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
             onSubmit={handleSubmit}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-6">
-              {erreur && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-                >
-                  {erreur}
-                </div>
-              )}
+            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-6 sm:px-7">
+              {erreur && <Callout tone="danger">{erreur}</Callout>}
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Nom complet" error={msg(errors.name)}>
-                  <input
-                    value={form.name}
-                    onChange={(e) => setChamp("name", e.target.value)}
-                    placeholder="Ex : Jean Dupont"
-                    autoComplete="off"
-                    className={inputClass}
-                  />
+                <Field
+                  label="Nom complet"
+                  emoji="🪪"
+                  required
+                  hint="Prénom et nom, tels qu'ils apparaîtront dans les demandes."
+                  error={msg(errors.name)}
+                >
+                  <div className="relative">
+                    <User
+                      size={17}
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      value={form.name}
+                      onChange={(e) => setChamp("name", e.target.value)}
+                      placeholder="Ex : Awa Koné"
+                      autoComplete="off"
+                      className={`${inputClass} pl-10`}
+                    />
+                  </div>
                 </Field>
 
-                <Field label="Email" error={msg(errors.email)}>
+                <Field
+                  label="Email professionnel"
+                  emoji="📧"
+                  required
+                  hint="Le lien d'activation du compte sera envoyé ici."
+                  error={msg(errors.email)}
+                >
                   <div className="relative">
                     <Mail
                       size={17}
@@ -298,7 +331,7 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
                       type="email"
                       value={form.email}
                       onChange={(e) => setChamp("email", e.target.value)}
-                      placeholder="jean@example.com"
+                      placeholder="awa.kone@entreprise.com"
                       autoComplete="off"
                       className={`${inputClass} pl-10`}
                     />
@@ -308,18 +341,21 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
 
               <Field
                 label="Téléphone WhatsApp"
+                emoji="💬"
+                required
+                hint="L'employé y recevra les notifications de ses demandes (acceptation, refus…). Choisissez le pays puis saisissez le numéro."
                 error={msg(errors.telephone_whatsapp)}
               >
-                <div className="flex rounded-xl border border-line bg-surface transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
+                <div className="flex rounded-2xl border-[1.5px] border-line bg-surface transition focus-within:border-brand focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand)_14%,transparent)]">
                   <select
                     aria-label="Indicatif du pays"
                     value={form.indicatif}
                     onChange={(e) => setChamp("indicatif", e.target.value)}
-                    className="rounded-l-xl border-r border-line bg-canvas py-3 pl-3 pr-2 text-sm font-medium text-ink outline-none"
+                    className="rounded-l-2xl border-r border-line bg-canvas py-3 pl-3 pr-2 text-sm font-semibold text-ink outline-none"
                   >
                     {INDICATIFS.map((i) => (
                       <option key={i.code} value={i.code}>
-                        {`${i.pays} +${i.code}`}
+                        {`${i.drapeau} ${i.pays} +${i.code}`}
                       </option>
                     ))}
                   </select>
@@ -329,12 +365,18 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
                     value={form.telephone}
                     onChange={(e) => setChamp("telephone", e.target.value)}
                     placeholder="01 97 00 00 00"
-                    className="min-w-0 flex-1 rounded-r-xl bg-transparent px-4 py-3 text-ink outline-none placeholder:text-muted/60"
+                    className="min-w-0 flex-1 rounded-r-2xl bg-transparent px-4 py-3 text-ink outline-none placeholder:text-muted/55"
                   />
                 </div>
               </Field>
 
-              <Field label="Entreprise" error={msg(errors.entreprise_id)}>
+              <Field
+                label="Entreprise"
+                emoji="🏢"
+                required
+                hint="La caisse de cette entreprise financera les demandes de l'employé."
+                error={msg(errors.entreprise_id)}
+              >
                 <div
                   role="radiogroup"
                   aria-label="Entreprise"
@@ -353,10 +395,10 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
                         aria-checked={selected}
                         data-company={key ?? undefined}
                         onClick={() => setChamp("entreprise_id", ent.id)}
-                        className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
+                        className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${
                           selected
-                            ? "border-brand bg-brand-soft"
-                            : "border-line bg-surface hover:border-brand/40"
+                            ? "border-brand bg-brand-soft shadow-[0_12px_24px_-16px_var(--glow)]"
+                            : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/40"
                         }`}
                       >
                         {key ? (
@@ -394,7 +436,10 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             {/* Pied : toujours visible */}
-            <div className="flex flex-col-reverse gap-3 border-t border-line bg-surface px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+            <div className="flex flex-col-reverse gap-3 border-t border-line bg-canvas/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
+              <p className="mr-auto hidden text-xs text-muted sm:block">
+                🔐 Le rôle est déduit automatiquement du poste.
+              </p>
               <button type="button" onClick={onClose} className={ghostBtnClass}>
                 Annuler
               </button>
@@ -403,7 +448,15 @@ export default function AddRequesterModal({ isOpen, onClose, onSuccess }) {
                 disabled={loading}
                 className={primaryBtnClass}
               >
-                {loading ? "Création..." : "Créer l'utilisateur"}
+                {loading ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" /> Création…
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={17} /> Créer l'utilisateur
+                  </>
+                )}
               </button>
             </div>
           </form>

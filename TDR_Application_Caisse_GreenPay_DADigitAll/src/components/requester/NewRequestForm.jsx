@@ -1,112 +1,215 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
+import { Loader2, Send, X } from "lucide-react";
+
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { CompanyLogo, fcfa } from "../ui/DashboardKit";
+import { Callout, EmojiBadge } from "../ui/Kit";
+import { Field } from "../ui/Field";
+import { ghostBtnClass, inputClass, primaryBtnClass } from "../ui/styles";
+import { companyFromName } from "../../theme/companies";
+
+/* Motifs fréquents : un clic remplit le champ */
+const SUGGESTIONS = [
+  ["⛽", "Carburant"],
+  ["🚕", "Transport"],
+  ["🍽️", "Repas d'affaires"],
+  ["🖨️", "Fournitures de bureau"],
+  ["📦", "Livraison"],
+  ["🛠️", "Réparation / maintenance"],
+  ["📱", "Crédit de communication"],
+];
+
+const MOTIF_MAX = 255;
 
 export default function NewRequestForm({ onClose, onAddRequest }) {
+  const [motif, setMotif] = useState("");
+  const [montantEstime, setMontantEstime] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const { auth } = useAuth();
 
-    const [motif, setMotif] = useState("");
-    const [montantEstime, setMontantEstime] = useState("");
-    const { auth } = useAuth();
+  const nomEntreprise = auth?.user?.entreprise?.nom ?? "";
+  const cleEntreprise = companyFromName(nomEntreprise);
 
-    async function handleSubmit(e) {
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setErreur("");
+    setEnvoi(true);
 
-        e.preventDefault();
+    try {
+      const response = await api.post("/demandes", {
+        motif,
+        montant_estime: montantEstime,
+      });
 
-        try {
-
-            const response = await api.post("/demandes", {
-                motif,
-                montant_estime: montantEstime,
-            });
-
-            onAddRequest(response.data);
-
-        } catch (error) {
-
-            console.error(error);
-
-        }
-
+      onAddRequest(response.data);
+    } catch (error) {
+      console.error(error);
+      setErreur(
+        error.response?.data?.message ||
+          "La demande n'a pas pu être envoyée. Vérifiez les champs puis réessayez.",
+      );
+    } finally {
+      setEnvoi(false);
     }
+  }
 
-    return (
+  const montant = Number(montantEstime) || 0;
 
-        <div className="bg-white rounded-xl shadow p-6 mb-8">
+  return (
+    <section className="card relative overflow-hidden">
+      <span
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-1.5 animate-gradient bg-linear-to-r from-brand via-accent to-brand bg-[length:200%_100%]"
+      />
 
-            <div className="flex justify-between mb-5">
+      <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-7">
+        <div className="flex items-start gap-4">
+          <EmojiBadge emoji="📝" size="md" />
+          <div>
+            <h2 className="font-display text-2xl font-bold tracking-tight text-ink">Nouvelle demande de fonds</h2>
+            <p className="mt-1 text-sm text-muted">
+              Décrivez votre besoin : le gestionnaire reçoit la demande immédiatement et vous répond ici.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fermer le formulaire"
+          className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:rotate-90 hover:bg-brand-soft hover:text-ink"
+        >
+          <X size={20} />
+        </button>
+      </div>
 
-                <h2 className="font-semibold text-xl">
+      <form onSubmit={handleSubmit} className="space-y-6 px-5 py-6 sm:px-7">
+        {erreur && <Callout tone="danger">{erreur}</Callout>}
 
-                    Nouvelle demande
+        <Field
+          label="Motif de la dépense"
+          emoji="🎯"
+          htmlFor="motif"
+          required
+          hint="À quoi servira l'argent ? Soyez précis : cela accélère la validation (ex. « Carburant tournée clients Cotonou »)."
+          aside={
+            <span className={`num text-xs ${motif.length > MOTIF_MAX - 20 ? "text-amber-600" : "text-muted"}`}>
+              {motif.length}/{MOTIF_MAX}
+            </span>
+          }
+        >
+          <input
+            id="motif"
+            className={inputClass}
+            value={motif}
+            maxLength={MOTIF_MAX}
+            onChange={(e) => setMotif(e.target.value)}
+            placeholder="Ex : Carburant pour la tournée des clients"
+            required
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="self-center text-xs font-medium text-muted">Idées :</span>
+            {SUGGESTIONS.map(([e, texte]) => (
+              <motion.button
+                key={texte}
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setMotif(texte)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  motif === texte
+                    ? "border-brand bg-brand text-white"
+                    : "border-line bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft"
+                }`}
+              >
+                <span aria-hidden>{e}</span>
+                {texte}
+              </motion.button>
+            ))}
+          </div>
+        </Field>
 
-                </h2>
-
-                <button onClick={onClose}>
-                    ✕
-                </button>
-
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Field
+            label="Montant estimé"
+            emoji="💵"
+            htmlFor="montant"
+            required
+            hint="Votre meilleure estimation en FCFA. Le montant réel sera demandé avec le justificatif."
+          >
+            <div className="relative">
+              <input
+                id="montant"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                className={`${inputClass} num pr-20 text-lg font-semibold`}
+                value={montantEstime}
+                onChange={(e) => setMontantEstime(e.target.value)}
+                placeholder="25000"
+                required
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-deep">
+                FCFA
+              </span>
             </div>
+            {montant > 0 && (
+              <motion.p
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-2 text-sm text-muted"
+              >
+                Soit <strong className="num text-ink">{fcfa(montant)} FCFA</strong>
+                {montant >= 100000 && <span> · 💡 montant élevé : détaillez bien le motif</span>}
+              </motion.p>
+            )}
+          </Field>
 
-            <form
-                onSubmit={handleSubmit}
-                className="space-y-5"
+          <Field
+            label="Entreprise"
+            emoji="🏢"
+            hint="La caisse de votre entreprise sera sollicitée. Ce champ est automatique."
+          >
+            <div
+              data-company={cleEntreprise ?? undefined}
+              className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line bg-canvas px-3 py-2.5"
             >
-
-                <div>
-
-                    <label>
-                        Motif
-                    </label>
-
-                    <input
-                        className="w-full border rounded-lg p-3"
-                        value={motif}
-                        onChange={(e) => setMotif(e.target.value)}
-                    />
-
-                </div>
-
-                <div>
-
-                    <label>
-                        Montant estimé
-                    </label>
-
-                    <input
-                        type="number"
-                        className="w-full border rounded-lg p-3"
-                        value={montantEstime}
-                        onChange={(e) => setMontantEstime(e.target.value)}
-                    />
-
-                </div>
-
-                <div>
-
-                    <label>
-                        Entreprise
-                    </label>
-
-                    <input
-                        disabled
-                        value={auth.user.entreprise.nom}
-                        className="w-full border rounded-lg p-3 bg-gray-100"
-                    />
-
-                </div>
-
-                <button
-                    className="bg-blue-600 text-white rounded-lg px-5 py-3 w-full"
-                >
-
-                    Soumettre la demande
-
-                </button>
-
-            </form>
-
+              {cleEntreprise ? (
+                <CompanyLogo companyKey={cleEntreprise} size={34} />
+              ) : (
+                <span aria-hidden className="text-xl">
+                  🏢
+                </span>
+              )}
+              <span className="font-semibold text-ink">{nomEntreprise || "—"}</span>
+              <span className="ml-auto text-xs text-muted">🔒 automatique</span>
+            </div>
+          </Field>
         </div>
 
-    );
-
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted">📣 Le gestionnaire sera notifié dès l'envoi.</p>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <button type="button" onClick={onClose} className={ghostBtnClass}>
+              Annuler
+            </button>
+            <button type="submit" disabled={envoi} className={`group ${primaryBtnClass} px-7`}>
+              {envoi ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" /> Envoi…
+                </>
+              ) : (
+                <>
+                  <Send size={17} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  Soumettre la demande
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+  );
 }

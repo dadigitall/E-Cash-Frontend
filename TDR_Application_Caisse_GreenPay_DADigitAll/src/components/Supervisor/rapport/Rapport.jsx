@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   TrendingUp,
   TrendingDown,
@@ -7,10 +8,20 @@ import {
   FileDown,
   FileSpreadsheet,
   Loader2,
-  Inbox,
+  Sparkles,
+  CalendarRange,
 } from "lucide-react";
 
-const API_BASE_URL = "http://127.0.0.1:8000/api";
+import { CompanyLogo } from "../../ui/DashboardKit";
+import { Callout, EmptyState, PageHeader, Panel, SkeletonRows } from "../../ui/Kit";
+import { Field } from "../../ui/Field";
+import { inputClass, outlineBtnClass, primaryBtnClass } from "../../ui/styles";
+import { companyFromName } from "../../../theme/companies";
+
+const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:8000/api`;
 
 export default function Rapport() {
   const [rapport, setRapport] = useState(null);
@@ -224,416 +235,309 @@ export default function Rapport() {
     ? Number(rapport.total_entrees) - Number(rapport.total_sorties)
     : 0;
 
+  const annees = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  const selectDate = `${inputClass} appearance-none px-3 text-center`;
+
+  // Sélecteur jour / mois / année (mêmes états qu'avant)
+  const champDate = ({ prefixe, jour, setJour, mois, setMois, annee, setAnnee }) => (
+    <div className="flex gap-2">
+      <select aria-label={`Jour de ${prefixe}`} value={jour} onChange={(e) => setJour(e.target.value)} className={selectDate} required>
+        <option value="">Jour</option>
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((j) => (
+          <option key={j} value={j}>
+            {j}
+          </option>
+        ))}
+      </select>
+      <select aria-label={`Mois de ${prefixe}`} value={mois} onChange={(e) => setMois(e.target.value)} className={selectDate} required>
+        <option value="">Mois</option>
+        {MOIS.map((m, i) => (
+          <option key={m} value={i + 1}>
+            {m}
+          </option>
+        ))}
+      </select>
+      <select aria-label={`Année de ${prefixe}`} value={annee} onChange={(e) => setAnnee(e.target.value)} className={selectDate} required>
+        <option value="">Année</option>
+        {annees.map((a) => (
+          <option key={a} value={a}>
+            {a}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  const kpis = rapport
+    ? [
+        {
+          libelle: "Total des entrées",
+          emoji: "📥",
+          aide: "Approvisionnements et remboursements reçus",
+          valeur: rapport.total_entrees,
+          Icone: TrendingUp,
+          couleur: "text-emerald-600",
+          fond: "from-emerald-50",
+          barre: "bg-emerald-500",
+        },
+        {
+          libelle: "Total des sorties",
+          emoji: "📤",
+          aide: "Demandes payées et prêts accordés",
+          valeur: rapport.total_sorties,
+          Icone: TrendingDown,
+          couleur: "text-rose-600",
+          fond: "from-rose-50",
+          barre: "bg-rose-500",
+        },
+        {
+          libelle: "Solde net de la période",
+          emoji: soldeNet > 0 ? "📈" : soldeNet < 0 ? "📉" : "⚖️",
+          aide:
+            soldeNet > 0
+              ? "Plus d'argent est entré qu'il n'en est sorti"
+              : soldeNet < 0
+                ? "Plus d'argent est sorti qu'il n'en est entré"
+                : "Entrées et sorties s'équilibrent sur la période",
+          valeur: soldeNet,
+          Icone: Wallet,
+          couleur: soldeNet >= 0 ? "text-brand-deep" : "text-rose-600",
+          fond: "from-brand-soft",
+          barre: soldeNet >= 0 ? "bg-brand" : "bg-rose-500",
+        },
+      ]
+    : [];
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Rapport financier</h1>
-        <p className="mt-1 text-gray-500">
-          Consultez les mouvements financiers des caisses selon l'entreprise et
-          la période sélectionnées.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        emoji="📊"
+        eyebrow="Analyse"
+        title="Rapport financier"
+        description="Suivez chaque mouvement d'argent des caisses (entrées et sorties) par entreprise et par période, puis exportez-le en Excel ou PDF."
+      />
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h2 className="text-lg font-semibold mb-4">Paramètres du rapport</h2>
-
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
-        >
-          <div>
-            <label
-              htmlFor="periode"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Période
-            </label>
-            <select
-              id="periode"
-              value={periode}
-              onChange={(e) => setPeriode(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
-            >
-              <option value="jour">Aujourd'hui</option>
-              <option value="semaine">Cette semaine</option>
-              <option value="mois">Ce mois</option>
-              <option value="personnalise">Personnalisée</option>
+      <Panel
+        emoji="⚙️"
+        title="Paramètres du rapport"
+        description="Choisissez ce que vous voulez analyser, puis cliquez sur « Générer le rapport »."
+      >
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+          <Field label="Période" emoji="🗓️" htmlFor="periode" hint="Fenêtre de temps couverte par le rapport.">
+            <select id="periode" value={periode} onChange={(e) => setPeriode(e.target.value)} className={`${inputClass} appearance-none`}>
+              <option value="jour">☀️ Aujourd'hui</option>
+              <option value="semaine">📆 Cette semaine</option>
+              <option value="mois">🗓️ Ce mois</option>
+              <option value="personnalise">🎯 Personnalisée</option>
             </select>
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="entreprise"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Entreprise
-            </label>
-            <select
-              id="entreprise"
-              value={entrepriseId}
-              onChange={(e) => setEntrepriseId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
-            >
-              <option value="">Toutes les entreprises</option>
+          <Field label="Entreprise" emoji="🏢" htmlFor="entreprise" hint="Laissez « Toutes » pour une vue consolidée.">
+            <select id="entreprise" value={entrepriseId} onChange={(e) => setEntrepriseId(e.target.value)} className={`${inputClass} appearance-none`}>
+              <option value="">🌐 Toutes les entreprises</option>
               {entreprises.map((entreprise) => (
                 <option key={entreprise.id} value={entreprise.id}>
                   {entreprise.nom}
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="type-mouvement"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Mouvements
-            </label>
-            <select
-              id="type-mouvement"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
-            >
-              <option value="tout">Entrées et sorties</option>
-              <option value="entrees">Entrées uniquement</option>
-              <option value="sorties">Sorties uniquement</option>
+          <Field label="Mouvements" emoji="🔀" htmlFor="type-mouvement" hint="Entrées = argent reçu · Sorties = argent dépensé.">
+            <select id="type-mouvement" value={type} onChange={(e) => setType(e.target.value)} className={`${inputClass} appearance-none`}>
+              <option value="tout">↕️ Entrées et sorties</option>
+              <option value="entrees">📥 Entrées uniquement</option>
+              <option value="sorties">📤 Sorties uniquement</option>
             </select>
-          </div>
+          </Field>
 
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 bg-gray-900 text-white rounded-lg px-4 py-2 hover:bg-gray-800 disabled:opacity-50"
-            >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {loading ? "Génération..." : "Générer le rapport"}
+          <div className="flex items-start lg:pt-[1.85rem]">
+            <button type="submit" disabled={loading} className={`${primaryBtnClass} w-full`}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {loading ? "Génération…" : "Générer le rapport"}
             </button>
           </div>
 
-          {periode === "personnalise" && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Date de début
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label="Jour de début"
-                    value={dateDebutJour}
-                    onChange={(e) => setDateDebutJour(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Jour</option>
-                    {Array.from({ length: 31 }, (_, i) => i + 1).map((j) => (
-                      <option key={j} value={j}>
-                        {j}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Mois de début"
-                    value={dateDebutMois}
-                    onChange={(e) => setDateDebutMois(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Mois</option>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Année de début"
-                    value={dateDebutAnnee}
-                    onChange={(e) => setDateDebutAnnee(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Année</option>
-                    {Array.from(
-                      { length: 6 },
-                      (_, i) => new Date().getFullYear() - i,
-                    ).map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Date de fin
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label="Jour de fin"
-                    value={dateFinJour}
-                    onChange={(e) => setDateFinJour(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Jour</option>
-                    {Array.from({ length: 31 }, (_, i) => i + 1).map((j) => (
-                      <option key={j} value={j}>
-                        {j}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Mois de fin"
-                    value={dateFinMois}
-                    onChange={(e) => setDateFinMois(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Mois</option>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Année de fin"
-                    value={dateFinAnnee}
-                    onChange={(e) => setDateFinAnnee(e.target.value)}
-                    className="w-1/3 rounded-lg border border-gray-300 px-2 py-2"
-                    required
-                  >
-                    <option value="">Année</option>
-                    {Array.from(
-                      { length: 6 },
-                      (_, i) => new Date().getFullYear() - i,
-                    ).map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
+          <AnimatePresence>
+            {periode === "personnalise" && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="grid gap-5 overflow-hidden md:col-span-2 md:grid-cols-2 lg:col-span-4"
+              >
+                <Field label="Date de début" emoji="🛫" required hint="Premier jour inclus dans le rapport.">
+                  {champDate({ prefixe: "début", jour: dateDebutJour, setJour: setDateDebutJour, mois: dateDebutMois, setMois: setDateDebutMois, annee: dateDebutAnnee, setAnnee: setDateDebutAnnee })}
+                </Field>
+                <Field label="Date de fin" emoji="🛬" required hint="Dernier jour inclus dans le rapport.">
+                  {champDate({ prefixe: "fin", jour: dateFinJour, setJour: setDateFinJour, mois: dateFinMois, setMois: setDateFinMois, annee: dateFinAnnee, setAnnee: setDateFinAnnee })}
+                </Field>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </form>
-      </div>
+      </Panel>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4">
-          {error}
-        </div>
-      )}
+      {error && <Callout tone="danger">{error}</Callout>}
+
+      {loading && !rapport && <SkeletonRows rows={4} label="Génération du rapport…" />}
 
       {rapport && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="relative overflow-hidden bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-              <div className="absolute top-0 left-0 h-full w-1 bg-green-500" />
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-gray-500">
-                  Total entrées
-                </p>
-                <div className="rounded-full bg-green-50 p-2">
-                  <TrendingUp className="h-4 w-4 text-green-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold mt-2 text-green-600">
-                {formatMontant(rapport.total_entrees)}
-                <span className="text-base font-medium text-gray-400 ml-1">
-                  FCFA
-                </span>
-              </p>
-            </div>
-
-            <div className="relative overflow-hidden bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-              <div className="absolute top-0 left-0 h-full w-1 bg-red-500" />
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-gray-500">
-                  Total sorties
-                </p>
-                <div className="rounded-full bg-red-50 p-2">
-                  <TrendingDown className="h-4 w-4 text-red-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold mt-2 text-red-600">
-                {formatMontant(rapport.total_sorties)}
-                <span className="text-base font-medium text-gray-400 ml-1">
-                  FCFA
-                </span>
-              </p>
-            </div>
-
-            <div className="relative overflow-hidden bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-              <div
-                className={`absolute top-0 left-0 h-full w-1 ${soldeNet >= 0 ? "bg-blue-900" : "bg-red-500"}`}
-              />
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-gray-500">
-                  Solde net période
-                </p>
-                <div className="rounded-full bg-blue-50 p-2">
-                  <Wallet className="h-4 w-4 text-blue-900" />
-                </div>
-              </div>
-              <p
-                className={`text-3xl font-bold mt-2 ${soldeNet >= 0 ? "text-blue-900" : "text-red-600"}`}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            {kpis.map(({ libelle, emoji, aide, valeur, Icone, couleur, fond, barre }, i) => (
+              <motion.div
+                key={libelle}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.08 }}
+                whileHover={{ y: -4 }}
+                className={`card relative overflow-hidden bg-linear-to-br ${fond} to-surface p-5`}
               >
-                {formatMontant(soldeNet)}
-                <span className="text-base font-medium text-gray-400 ml-1">
-                  FCFA
-                </span>
-              </p>
-            </div>
+                <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${barre}`} />
+                <div className="flex items-center justify-between">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+                    <span aria-hidden className="text-lg">
+                      {emoji}
+                    </span>
+                    {libelle}
+                  </p>
+                  <span className="grid size-9 place-items-center rounded-xl bg-surface shadow-sm ring-1 ring-line">
+                    <Icone className={`h-4 w-4 ${couleur}`} />
+                  </span>
+                </div>
+                <p className={`num mt-3 font-display text-3xl font-extrabold ${couleur}`}>
+                  {formatMontant(valeur)}
+                  <span className="ml-1 text-base font-semibold text-muted">FCFA</span>
+                </p>
+                <p className="mt-1 text-xs text-muted">{aide}</p>
+              </motion.div>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-            <span className="text-sm text-gray-600">
-              <span className="font-medium text-gray-900">Période :</span>{" "}
-              {formatDate(rapport.periode?.debut)} →{" "}
-              {formatDate(rapport.periode?.fin)}
+          <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <span className="flex items-center gap-2 text-sm text-muted">
+              <CalendarRange className="h-4 w-4 text-brand" />
+              <span className="font-semibold text-ink">Période :</span>
+              <span className="num">
+                {formatDate(rapport.periode?.debut)} → {formatDate(rapport.periode?.fin)}
+              </span>
             </span>
 
-            <div className="flex gap-2">
-              <button
-                onClick={() => exporter("excel")}
-                disabled={exporting}
-                className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 bg-white rounded-lg hover:bg-gray-50 disabled:opacity-50 text-sm font-medium transition-colors"
-              >
-                {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="h-4 w-4 text-green-600" />
-                )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden text-xs text-muted sm:inline">⬇️ Télécharger :</span>
+              <button type="button" onClick={() => exporter("excel")} disabled={exporting} className={outlineBtnClass}>
+                {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-emerald-600" />}
                 Excel
               </button>
-              <button
-                onClick={() => exporter("pdf")}
-                disabled={exporting}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 text-sm font-medium transition-colors"
-              >
-                {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileDown className="h-4 w-4" />
-                )}
+              <button type="button" onClick={() => exporter("pdf")} disabled={exporting} className={primaryBtnClass}>
+                {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
                 PDF
               </button>
             </div>
           </div>
 
           {!soldeFiable && (
-            <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              Le solde cumulé n'est pas affiché car un filtre "entrées
-              uniquement" ou "sorties uniquement" est actif : il ne refléterait
-              pas le vrai solde de caisse.
-            </p>
+            <Callout tone="warning" emoji="ℹ️">
+              Le solde cumulé n'est pas affiché car un filtre « entrées uniquement » ou « sorties uniquement » est
+              actif : il ne refléterait pas le vrai solde de caisse.
+            </Callout>
           )}
 
           {Object.keys(mouvementsParCaisse).length === 0 ? (
-            <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center">
-              <Inbox className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">
-                Aucun mouvement trouvé pour cette période.
-              </p>
+            <div className="card">
+              <EmptyState
+                emoji="🍃"
+                title="Aucun mouvement sur cette période"
+                description="Essayez une période plus large ou une autre entreprise."
+              />
             </div>
           ) : (
-            Object.entries(mouvementsParCaisse).map(
-              ([nomCaisse, { lignes }]) => (
-                <div
+            Object.entries(mouvementsParCaisse).map(([nomCaisse, { lignes }], idx) => {
+              const key = companyFromName(nomCaisse);
+              return (
+                <motion.section
                   key={nomCaisse}
-                  className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx * 0.08, 0.3) }}
+                  data-company={key ?? undefined}
+                  className="card overflow-hidden"
                 >
-                  <div className="px-5 py-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-gray-900">
+                  <div className="flex items-center justify-between gap-3 border-b border-line bg-linear-to-r from-brand-soft/70 to-surface px-5 py-4">
+                    <h2 className="flex items-center gap-3 font-display text-lg font-bold text-ink">
+                      {key ? (
+                        <CompanyLogo companyKey={key} size={34} />
+                      ) : (
+                        <span aria-hidden className="text-xl">
+                          🏦
+                        </span>
+                      )}
                       {nomCaisse}
                     </h2>
-                    <span className="text-xs text-gray-400">
-                      {lignes.length} mouvement{lignes.length > 1 ? "s" : ""}
+                    <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-muted ring-1 ring-line">
+                      🧾 {lignes.length} mouvement{lignes.length > 1 ? "s" : ""}
                     </span>
                   </div>
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-gray-100">
-                          <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Date
-                          </th>
-                          <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Type
-                          </th>
-                          <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Libellé
-                          </th>
-                          <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Détail source
-                          </th>
-                          <th className="text-right px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Montant
-                          </th>
-                          <th className="text-right px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            Solde
-                          </th>
+                        <tr className="border-b border-line bg-canvas/60">
+                          {[
+                            ["📅 Date", "text-left"],
+                            ["🔀 Type", "text-left"],
+                            ["📝 Libellé", "text-left"],
+                            ["🔎 Détail source", "text-left"],
+                            ["💵 Montant", "text-right"],
+                            ["💰 Solde", "text-right"],
+                          ].map(([t, align]) => (
+                            <th
+                              key={t}
+                              className={`${align} whitespace-nowrap px-5 py-3 text-xs font-semibold uppercase tracking-wide text-muted`}
+                            >
+                              {t}
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
                         {lignes.map((mvt) => (
                           <tr
-                            key={
-                              mvt.id ??
-                              `${mvt.caisse}-${mvt.date}-${mvt.montant}`
-                            }
-                            className="border-b border-gray-50 last:border-0 hover:bg-gray-50/70 transition-colors odd:bg-gray-50/30"
+                            key={mvt.id ?? `${mvt.caisse}-${mvt.date}-${mvt.montant}`}
+                            className="border-b border-line/60 transition-colors last:border-0 hover:bg-brand-soft/40"
                           >
-                            <td className="px-5 py-3 text-gray-600">
-                              {formatDate(mvt.date)}
-                            </td>
+                            <td className="num whitespace-nowrap px-5 py-3 text-muted">{formatDate(mvt.date)}</td>
                             <td className="px-5 py-3">
                               <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                                  mvt.type === "entree"
-                                    ? "bg-green-100 text-green-700"
-                                    : "bg-red-100 text-red-700"
+                                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                  mvt.type === "entree" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
                                 }`}
                               >
-                                {mvt.type === "entree" ? "Entrée" : "Sortie"}
+                                {mvt.type === "entree" ? "📥 Entrée" : "📤 Sortie"}
                               </span>
                             </td>
-                            <td className="px-5 py-3 font-medium text-gray-800">
-                              {mvt.libelle}
-                            </td>
-                            <td className="px-5 py-3 text-xs italic text-gray-400">
-                              {mvt.detail_source ?? "—"}
-                            </td>
+                            <td className="px-5 py-3 font-medium text-ink">{mvt.libelle}</td>
+                            <td className="px-5 py-3 text-xs italic text-muted">{mvt.detail_source ?? "—"}</td>
                             <td
-                              className={`px-5 py-3 text-right font-semibold ${
-                                mvt.type === "entree"
-                                  ? "text-green-600"
-                                  : "text-red-600"
+                              className={`num whitespace-nowrap px-5 py-3 text-right font-semibold ${
+                                mvt.type === "entree" ? "text-emerald-600" : "text-rose-600"
                               }`}
                             >
                               {mvt.type === "entree" ? "+ " : "− "}
                               {formatMontant(mvt.montant)} FCFA
                             </td>
-                            <td className="px-5 py-3 text-right font-semibold text-gray-900">
-                              {mvt.solde_apres === null
-                                ? "—"
-                                : `${formatMontant(mvt.solde_apres)} FCFA`}
+                            <td className="num whitespace-nowrap px-5 py-3 text-right font-semibold text-ink">
+                              {mvt.solde_apres === null ? "—" : `${formatMontant(mvt.solde_apres)} FCFA`}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
-              ),
-            )
+                </motion.section>
+              );
+            })
           )}
         </>
       )}

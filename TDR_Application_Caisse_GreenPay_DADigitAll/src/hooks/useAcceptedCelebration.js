@@ -47,7 +47,10 @@ export function useAcceptedCelebration(requests, userId) {
     setEvent({
       id: Date.now(),
       direction: "in",
-      amount: nouvelles.reduce((t, r) => t + Number(r.montant ?? 0), 0),
+      amount: nouvelles.reduce(
+        (t, r) => t + Number(r.montant ?? r.montant_estime ?? 0),
+        0,
+      ),
       label:
         nouvelles.length > 1
           ? "Vos demandes ont été acceptées"

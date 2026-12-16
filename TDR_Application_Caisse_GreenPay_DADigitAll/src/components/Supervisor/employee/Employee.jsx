@@ -1,61 +1,16 @@
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Loader2, Mail, Pencil, Phone, Search, Trash2, UserPlus, X } from "lucide-react";
+
 import api from "../../../services/api";
 import AddRequesterModal from "../../users/AddRequesterModal";
 import EditEmployeeModal from "../../users/EditEmployeeModal";
+import { Pagination, Reveal } from "../../ui/DashboardKit";
+import { Avatar, Callout, CompanyChip, EmptyState, ModalShell, PageHeader, Panel, SkeletonRows } from "../../ui/Kit";
+import { emojiPoste } from "../../ui/meta";
+import { dangerBtnClass, ghostBtnClass, inputClass, primaryBtnClass } from "../../ui/styles";
 
 const PAR_PAGE = 10;
-
-// Palette d'avatars stable (dérivée du nom) — pas de dépendance externe
-const AVATAR_PALETTE = [
-    { bg: "bg-indigo-100", text: "text-indigo-700" },
-    { bg: "bg-amber-100", text: "text-amber-700" },
-    { bg: "bg-emerald-100", text: "text-emerald-700" },
-    { bg: "bg-rose-100", text: "text-rose-700" },
-    { bg: "bg-sky-100", text: "text-sky-700" },
-    { bg: "bg-violet-100", text: "text-violet-700" },
-];
-
-function getInitials(name) {
-    if (!name) return "?";
-    const parts = name.trim().split(/\s+/);
-    const first = parts[0]?.[0] ?? "";
-    const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
-    return (first + last).toUpperCase();
-}
-
-function getAvatarColors(name) {
-    if (!name) return AVATAR_PALETTE[0];
-    const code = name
-        .split("")
-        .reduce((sum, char) => sum + char.charCodeAt(0), 0);
-    return AVATAR_PALETTE[code % AVATAR_PALETTE.length];
-}
-
-// Construit une liste de pages avec des "…" quand il y en a beaucoup
-function buildPageList(current, total) {
-    const delta = 1;
-    const pages = [];
-    const range = [];
-
-    for (let i = 1; i <= total; i++) {
-        if (
-            i === 1 ||
-            i === total ||
-            (i >= current - delta && i <= current + delta)
-        ) {
-            range.push(i);
-        }
-    }
-
-    let prev = 0;
-    for (const p of range) {
-        if (prev && p - prev > 1) pages.push("…");
-        pages.push(p);
-        prev = p;
-    }
-
-    return pages;
-}
 
 export default function Employee() {
 
@@ -283,437 +238,268 @@ export default function Employee() {
     }
 
 
-    const pageList = buildPageList(page, totalPages);
-
+    const reduce = useReducedMotion();
+    const nomsEntreprises = entreprises.map((e) => e.nom);
+    const compte = (nom) => employees.filter((e) => e?.entreprise?.nom === nom).length;
 
     return (
-
-        <div className="space-y-6">
-
-            {/* HEADER */}
-
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
-                <div>
-
-                    <h1 className="text-2xl font-semibold text-slate-900">
-                        Employés
-                    </h1>
-
-                    <p className="text-slate-500 mt-1 text-sm">
-                        {filteredEmployees.length} employé{filteredEmployees.length > 1 ? "s" : ""} · DA Digit All & Greenpay
-                    </p>
-
-                </div>
-
-
-                <button
-                    type="button"
-                    onClick={() =>
-                        setIsRequesterModalOpen(true)
-                    }
-                    className="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm shadow-indigo-600/20 transition-colors"
-                >
-                    <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M10 4a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2h-4v4a1 1 0 1 1-2 0v-4H5a1 1 0 1 1 0-2h4V5a1 1 0 0 1 1-1Z" />
-                    </svg>
-                    Ajouter un utilisateur
-                </button>
-
-            </div>
-
+        <div className="space-y-8">
+            <PageHeader
+                emoji="👥"
+                eyebrow="Équipe"
+                title="Employés"
+                description="Tous les utilisateurs de GreenPay et DA Digit All : coordonnées, poste et entreprise. Modifiez ou retirez un compte en un clic."
+                actions={
+                    <button type="button" onClick={() => setIsRequesterModalOpen(true)} className={primaryBtnClass}>
+                        <UserPlus size={18} />
+                        Ajouter un utilisateur
+                    </button>
+                }
+            />
 
             {/* FILTRES */}
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-
-                    <div className="relative flex-1">
-
-                        <svg
-                            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                        >
-                            <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.348 9.862l3.145 3.146a.75.75 0 1 0 1.06-1.06l-3.145-3.145A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clipRule="evenodd" />
-                        </svg>
-
+            <Reveal>
+                <div className="card flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center">
+                    <label className="relative flex-1">
+                        <span className="sr-only">Rechercher un employé</span>
+                        <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
                         <input
-                            type="text"
+                            type="search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Rechercher un nom ou un email…"
-                            className="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                            placeholder="Rechercher par nom ou email…"
+                            className={`${inputClass} pl-11 pr-10`}
                         />
-
-                    </div>
-
-                    <select
-                        value={entreprise}
-                        onChange={(e) =>
-                            setEntreprise(e.target.value)
-                        }
-                        className="border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 sm:w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
-                    >
-
-                        <option value="Toutes">
-                            Toutes les entreprises
-                        </option>
-
-                        {entreprises.map((item) => (
-
-                            <option
-                                key={item.id}
-                                value={item.nom}
+                        {search && (
+                            <button
+                                type="button"
+                                onClick={() => setSearch("")}
+                                aria-label="Effacer la recherche"
+                                className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-brand-soft hover:text-ink"
                             >
-                                {item.nom}
-                            </option>
+                                <X size={15} />
+                            </button>
+                        )}
+                    </label>
 
-                        ))}
-
-                    </select>
-
+                    <div role="radiogroup" aria-label="Filtrer par entreprise" className="flex flex-wrap gap-2">
+                        {["Toutes", ...nomsEntreprises].map((nom) => {
+                            const actif = entreprise === nom;
+                            return (
+                                <button
+                                    key={nom}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={actif}
+                                    onClick={() => setEntreprise(nom)}
+                                    className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition active:scale-95 ${
+                                        actif ? "text-white" : "bg-canvas text-ink/80 ring-1 ring-line hover:ring-brand/40"
+                                    }`}
+                                >
+                                    {actif && (
+                                        <motion.span
+                                            layoutId="filtre-entreprise"
+                                            className="absolute inset-0 rounded-full bg-linear-to-r from-brand to-brand-deep shadow-[0_10px_20px_-12px_var(--glow)]"
+                                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                                        />
+                                    )}
+                                    <span className="relative">{nom === "Toutes" ? "🌐 Toutes" : nom}</span>
+                                    <span className={`num relative rounded-full px-1.5 text-xs ${actif ? "bg-white/20" : "bg-surface"}`}>
+                                        {nom === "Toutes" ? employees.length : compte(nom)}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
+            </Reveal>
 
-            </div>
-
-
-            {/* ERREUR */}
-
-            {error && (
-
-                <div className="bg-red-50 border border-red-100 text-red-700 text-sm px-4 py-3 rounded-lg">
-                    {error}
-                </div>
-
-            )}
-
-
-            {/* LOADING */}
-
-            {loading ? (
-
-                <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500 text-sm">
-                    Chargement des employés…
-                </div>
-
+            {/* LISTE */}
+            {error ? (
+                <Callout tone="danger" title="Chargement impossible">
+                    <p>{error}</p>
+                    <button type="button" onClick={fetchEmployees} className={`${dangerBtnClass} mt-3`}>
+                        Réessayer
+                    </button>
+                </Callout>
             ) : (
-
-                <>
-
-                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-
-                        <div className="overflow-x-auto">
-
-                            <table className="w-full text-sm">
-
-                                <thead>
-
-                                    <tr className="border-b border-slate-200">
-
-                                        <th className="text-left px-6 py-3 font-medium text-slate-500">
-                                            Nom
-                                        </th>
-
-                                        <th className="text-left px-6 py-3 font-medium text-slate-500">
-                                            Email
-                                        </th>
-
-                                        <th className="text-left px-6 py-3 font-medium text-slate-500 hidden md:table-cell">
-                                            Téléphone
-                                        </th>
-
-                                        <th className="text-left px-6 py-3 font-medium text-slate-500 hidden lg:table-cell">
-                                            Poste
-                                        </th>
-
-                                        <th className="text-left px-6 py-3 font-medium text-slate-500">
-                                            Entreprise
-                                        </th>
-
-                                        <th className="text-right px-6 py-3 font-medium text-slate-500">
-                                            Actions
-                                        </th>
-
-                                    </tr>
-
-                                </thead>
-
-
-                                <tbody className="divide-y divide-slate-100">
-
-                                    {employeesPage.length === 0 ? (
-
-                                        <tr>
-
-                                            <td
-                                                colSpan="6"
-                                                className="px-6 py-12 text-center text-slate-500"
-                                            >
-                                                Aucun employé ne correspond à ces critères.
-                                            </td>
-
-                                        </tr>
-
-                                    ) : (
-
-                                        employeesPage.map((employee) => {
-
-                                            const avatar = getAvatarColors(employee.name);
-
-                                            return (
-
-                                                <tr
-                                                    key={employee.id}
-                                                    className="hover:bg-slate-50/80 transition-colors"
-                                                >
-
-                                                    <td className="px-6 py-3.5">
-
-                                                        <div className="flex items-center gap-3">
-
-                                                            <div
-                                                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${avatar.bg} ${avatar.text}`}
-                                                            >
-                                                                {getInitials(employee.name)}
-                                                            </div>
-
-                                                            <span className="font-medium text-slate-800">
-                                                                {employee.name}
-                                                            </span>
-
-                                                        </div>
-
-                                                    </td>
-
-                                                    <td className="px-6 py-3.5 text-slate-600">
-                                                        {employee.email}
-                                                    </td>
-
-                                                    <td className="px-6 py-3.5 text-slate-600 hidden md:table-cell">
-                                                        {employee.telephone_whatsapp ?? "—"}
-                                                    </td>
-
-                                                    <td className="px-6 py-3.5 text-slate-600 hidden lg:table-cell">
-                                                        {employee.poste?.nom ?? "—"}
-                                                    </td>
-
-                                                    <td className="px-6 py-3.5">
-
-                                                        <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 text-xs font-medium">
-                                                            {employee.entreprise?.nom ?? "—"}
-                                                        </span>
-
-                                                    </td>
-
-                                                    <td className="px-6 py-3.5">
-
-                                                        <div className="flex justify-end gap-4">
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    openEditModal(employee)
-                                                                }
-                                                                className="text-indigo-600 hover:text-indigo-800 font-medium"
-                                                            >
-                                                                Modifier
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    openDeleteConfirm(employee)
-                                                                }
-                                                                className="text-red-600 hover:text-red-800 font-medium"
-                                                            >
-                                                                Supprimer
-                                                            </button>
-
-                                                        </div>
-
-                                                    </td>
-
-                                                </tr>
-
-                                            );
-
-                                        })
-
-                                    )}
-
-                                </tbody>
-
-                            </table>
-
+                <Panel
+                    emoji="📇"
+                    title="Annuaire"
+                    description={
+                        search || entreprise !== "Toutes"
+                            ? `${filteredEmployees.length} résultat${filteredEmployees.length > 1 ? "s" : ""} pour vos filtres.`
+                            : "Cliquez sur ✏️ pour modifier un employé ou 🗑️ pour le retirer."
+                    }
+                    count={loading ? undefined : filteredEmployees.length}
+                    bodyClassName="p-0"
+                >
+                    {loading ? (
+                        <div className="p-5 sm:p-6">
+                            <SkeletonRows rows={5} label="Chargement des employés…" />
                         </div>
-
-
-                        {/* PAGINATION */}
-
-                        {totalPages > 1 && (
-
-                            <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3">
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setPage((p) => Math.max(1, p - 1))
-                                    }
-                                    disabled={page === 1}
-                                    className="text-sm px-3 py-1.5 rounded-lg text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-                                >
-                                    ← Précédent
-                                </button>
-
-                                <div className="flex items-center gap-1">
-
-                                    {pageList.map((p, index) =>
-
-                                        p === "…" ? (
-
-                                            <span
-                                                key={`ellipsis-${index}`}
-                                                className="w-8 h-8 flex items-center justify-center text-slate-400 text-sm"
-                                            >
-                                                …
-                                            </span>
-
-                                        ) : (
-
-                                            <button
-                                                type="button"
-                                                key={p}
-                                                onClick={() => setPage(p)}
-                                                className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                                                    page === p
-                                                        ? "bg-indigo-600 text-white"
-                                                        : "text-slate-600 hover:bg-slate-100"
-                                                }`}
-                                            >
-                                                {p}
-                                            </button>
-
-                                        )
-
-                                    )}
-
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setPage((p) => Math.min(totalPages, p + 1))
-                                    }
-                                    disabled={page === totalPages}
-                                    className="text-sm px-3 py-1.5 rounded-lg text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100"
-                                >
-                                    Suivant →
-                                </button>
-
+                    ) : filteredEmployees.length === 0 ? (
+                        <EmptyState
+                            compact
+                            emoji={search ? "🔍" : "🧑‍🤝‍🧑"}
+                            title={search ? "Aucun employé ne correspond" : "Aucun employé pour le moment"}
+                            description={
+                                search
+                                    ? "Vérifiez l'orthographe ou essayez avec l'email."
+                                    : "Ajoutez un premier utilisateur : il recevra un email pour activer son compte."
+                            }
+                            action={
+                                search ? (
+                                    <button type="button" onClick={() => setSearch("")} className={ghostBtnClass}>
+                                        Effacer la recherche
+                                    </button>
+                                ) : (
+                                    <button type="button" onClick={() => setIsRequesterModalOpen(true)} className={primaryBtnClass}>
+                                        <UserPlus size={17} /> Ajouter un utilisateur
+                                    </button>
+                                )
+                            }
+                        />
+                    ) : (
+                        <>
+                            {/* En-têtes (desktop) */}
+                            <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-4 border-b border-line bg-canvas/60 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-muted lg:grid">
+                                <span>🙋 Employé</span>
+                                <span>💬 WhatsApp</span>
+                                <span>💼 Poste</span>
+                                <span>🏢 Entreprise</span>
+                                <span className="w-[84px] text-right">Actions</span>
                             </div>
 
-                        )}
+                            <ul className="divide-y divide-line">
+                                {employeesPage.map((employee, i) => (
+                                    <motion.li
+                                        key={employee.id}
+                                        initial={reduce ? false : { opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: Math.min(i * 0.035, 0.3) }}
+                                        className="group grid grid-cols-1 gap-3 px-5 py-4 transition hover:bg-brand-soft/35 sm:px-6 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-4"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <Avatar name={employee.name} size={42} />
+                                            <div className="min-w-0">
+                                                <p className="truncate font-semibold text-ink">{employee.name}</p>
+                                                <p className="flex items-center gap-1.5 truncate text-sm text-muted">
+                                                    <Mail size={13} className="shrink-0" />
+                                                    <span className="truncate">{employee.email}</span>
+                                                </p>
+                                            </div>
+                                        </div>
 
-                    </div>
+                                        <p className="num flex items-center gap-1.5 text-sm text-ink/80">
+                                            <Phone size={13} className="shrink-0 text-muted lg:hidden" />
+                                            {employee.telephone_whatsapp ?? "—"}
+                                        </p>
 
-                </>
+                                        <p className="text-sm text-ink/85">
+                                            {employee.poste?.nom ? (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-2.5 py-1 ring-1 ring-line">
+                                                    <span aria-hidden>{emojiPoste(employee.poste.nom)}</span>
+                                                    {employee.poste.nom}
+                                                </span>
+                                            ) : (
+                                                "—"
+                                            )}
+                                        </p>
 
+                                        <div>
+                                            {employee.entreprise?.nom ? (
+                                                <CompanyChip nom={employee.entreprise.nom} size={20} />
+                                            ) : (
+                                                <span className="text-sm text-muted">—</span>
+                                            )}
+                                        </div>
+
+                                        <div className="flex gap-1.5 lg:w-[84px] lg:justify-end">
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditModal(employee)}
+                                                title="Modifier"
+                                                aria-label={`Modifier ${employee.name}`}
+                                                className="grid size-9 place-items-center rounded-xl text-muted ring-1 ring-line transition hover:-translate-y-0.5 hover:bg-brand-soft hover:text-brand hover:ring-brand/30"
+                                            >
+                                                <Pencil size={16} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => openDeleteConfirm(employee)}
+                                                title="Supprimer"
+                                                aria-label={`Supprimer ${employee.name}`}
+                                                className="grid size-9 place-items-center rounded-xl text-muted ring-1 ring-line transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
+                                    </motion.li>
+                                ))}
+                            </ul>
+
+                            <div className="px-5 pb-5">
+                                <Pagination current={page} last={totalPages} total={filteredEmployees.length} onChange={setPage} />
+                            </div>
+                        </>
+                    )}
+                </Panel>
             )}
-
 
             {/* MODAL AJOUT */}
-
             <AddRequesterModal
-
                 isOpen={isRequesterModalOpen}
-
-                onClose={() =>
-                    setIsRequesterModalOpen(false)
-                }
-
+                onClose={() => setIsRequesterModalOpen(false)}
                 onSuccess={handleEmployeeCreated}
-
             />
-
 
             {/* MODAL MODIFICATION */}
-
             <EditEmployeeModal
-
                 isOpen={isEditModalOpen}
-
                 employee={editingEmployee}
-
                 entreprises={entreprises}
-
-                onClose={() =>
-                    setIsEditModalOpen(false)
-                }
-
+                onClose={() => setIsEditModalOpen(false)}
                 onSuccess={handleEmployeeUpdated}
-
             />
 
-
             {/* MODAL CONFIRMATION SUPPRESSION */}
-
-            {isDeleteConfirmOpen && (
-
-                <div className="fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 px-4">
-
-                    <div className="bg-white rounded-xl shadow-xl p-6 max-w-md w-full">
-
-                        <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                            Confirmer la suppression
-                        </h3>
-
-                        <p className="text-slate-600 mb-4 text-sm">
-                            Voulez-vous vraiment supprimer{" "}
-                            <span className="font-medium text-slate-900">
-                                {deletingEmployee?.name}
-                            </span>{" "}
-                            ? Cette action est irréversible.
-                        </p>
-
-                        {deleteError && (
-                            <p className="text-sm text-red-600 mb-3">
-                                {deleteError}
-                            </p>
-                        )}
-
-                        <div className="flex justify-end gap-3">
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setIsDeleteConfirmOpen(false)
-                                }
-                                className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50"
-                            >
-                                Annuler
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={handleConfirmDelete}
-                                disabled={deleting}
-                                className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
-                            >
-                                {deleting ? "Suppression…" : "Supprimer"}
-                            </button>
-
+            <ModalShell
+                open={isDeleteConfirmOpen}
+                manageKeyboard
+                onClose={() => setIsDeleteConfirmOpen(false)}
+                emoji="🗑️"
+                title="Supprimer cet employé ?"
+                description="L'employé n'aura plus accès à E-Cash et ne pourra plus faire de demandes."
+                size="sm"
+                footer={
+                    <>
+                        <button type="button" onClick={() => setIsDeleteConfirmOpen(false)} className={ghostBtnClass}>
+                            Annuler
+                        </button>
+                        <button type="button" onClick={handleConfirmDelete} disabled={deleting} className={dangerBtnClass}>
+                            {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                            {deleting ? "Suppression…" : "Supprimer définitivement"}
+                        </button>
+                    </>
+                }
+            >
+                <div className="space-y-4 px-5 py-6 sm:px-7">
+                    {deletingEmployee && (
+                        <div className="flex items-center gap-3 rounded-2xl bg-rose-50/70 p-3.5 ring-1 ring-rose-100">
+                            <Avatar name={deletingEmployee.name} size={42} />
+                            <div className="min-w-0">
+                                <p className="truncate font-semibold text-ink">{deletingEmployee.name}</p>
+                                <p className="truncate text-sm text-muted">{deletingEmployee.email}</p>
+                            </div>
                         </div>
-
-                    </div>
-
+                    )}
+                    <Callout tone="warning" emoji="⚠️">
+                        Cette action est irréversible.
+                    </Callout>
+                    {deleteError && <Callout tone="danger">{deleteError}</Callout>}
                 </div>
-
-            )}
-
+            </ModalShell>
         </div>
-
     );
-
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { FileText, Hourglass, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Plus } from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -15,16 +16,30 @@ import {
   Reveal,
   StatCard,
 } from "../../components/ui/DashboardKit";
+import { Callout, EmptyState, Panel } from "../../components/ui/Kit";
+import { primaryBtnClass } from "../../components/ui/styles";
+import { salutation } from "../../components/ui/meta";
 
 const ACTIVE_STATUSES = ["en_attente", "acceptee", "preuve_envoyee"];
 
+/* Le parcours d'une demande, expliqué simplement */
+const PARCOURS = [
+  ["📝", "Je demande", "Motif + montant estimé"],
+  ["🔍", "Le gestionnaire décide", "Accepte ou refuse"],
+  ["💵", "Je retire les fonds", "Depuis la caisse choisie"],
+  ["🧾", "Je justifie", "Photo du reçu + montant réel"],
+  ["🏁", "C'est clôturé", "Après vérification"],
+];
+
 export default function RequesterDashboard() {
-  const { user: auth } = useAuth();
-  const user = auth?.user ?? auth;
+  const ctx = useAuth();
+  // Le contexte expose { auth: { user } } (ancienne forme : { user })
+  const user = ctx?.auth?.user ?? ctx?.user?.user ?? ctx?.user;
   const { company } = useCompany();
 
   const [showForm, setShowForm] = useState(false);
   const [requests, setRequests] = useState([]);
+  const [chargement, setChargement] = useState(true);
   const [requestsPagination, setRequestsPagination] = useState({
     current_page: 1,
     last_page: 1,
@@ -33,16 +48,13 @@ export default function RequesterDashboard() {
   });
 
   // Billets qui entrent quand une demande acceptée n'a pas encore été fêtée
-  const [moneyEvent, clearMoneyEvent] = useAcceptedCelebration(
-    requests,
-    user?.id,
-  );
+  const [moneyEvent, clearMoneyEvent] = useAcceptedCelebration(requests, user?.id);
 
   const prenom = user?.name?.split(" ")[0];
-  const activeCount = requests.filter((r) =>
-    ACTIVE_STATUSES.includes(r.statut),
-  ).length;
+  const activeCount = requests.filter((r) => ACTIVE_STATUSES.includes(r.statut)).length;
   const hasActiveRequest = activeCount > 0;
+  const terminees = requests.filter((r) => r.statut === "terminee").length;
+  const salut = salutation();
 
   // =====================================================
   // DEMANDES (seules données chargées côté employé)
@@ -52,11 +64,7 @@ export default function RequesterDashboard() {
     try {
       const response = await api.get(`/demandes/mes-demandes?page=${page}`);
 
-      setRequests(
-        Array.isArray(response.data)
-          ? response.data
-          : (response.data.data ?? []),
-      );
+      setRequests(Array.isArray(response.data) ? response.data : (response.data.data ?? []));
 
       if (response.data.data) {
         setRequestsPagination({
@@ -67,10 +75,9 @@ export default function RequesterDashboard() {
         });
       }
     } catch (error) {
-      console.error(
-        "Erreur récupération demandes :",
-        error.response?.data || error,
-      );
+      console.error("Erreur récupération demandes :", error.response?.data || error);
+    } finally {
+      setChargement(false);
     }
   }
 
@@ -89,84 +96,153 @@ export default function RequesterDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-7">
       <Reveal>
         <HeroBanner
           companyKey={company?.key}
-          title={prenom ? `Bonjour, ${prenom}` : "Mes dépenses"}
+          emoji="🧾"
+          title={prenom ? `${salut.texte}, ${prenom} ${salut.emoji}` : "Mes dépenses"}
           subtitle={
             company
-              ? `${company.nom} · Mes demandes de dépenses`
-              : "Mes demandes de dépenses"
+              ? `${company.nom} · Demandez des fonds et justifiez vos dépenses`
+              : "Demandez des fonds et justifiez vos dépenses"
           }
         >
           {!hasActiveRequest && !showForm && (
-            <button
+            <motion.button
               type="button"
               onClick={() => setShowForm(true)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 font-semibold text-brand-deep shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
+              whileHover={{ y: -3, scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
+              className="shine group inline-flex items-center gap-2.5 rounded-2xl bg-white px-6 py-3.5 font-bold text-brand-deep shadow-[0_18px_30px_-14px_rgba(0,0,0,0.45)]"
             >
-              <Plus size={18} />
+              <span className="grid size-7 place-items-center rounded-lg bg-brand text-white transition-transform group-hover:rotate-90">
+                <Plus size={17} strokeWidth={3} />
+              </span>
               Nouvelle demande
-            </button>
+            </motion.button>
           )}
         </HeroBanner>
       </Reveal>
 
       {/* ---------- Indicateurs personnels ---------- */}
       <Reveal delay={0.1}>
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid gap-4 sm:grid-cols-3">
           <StatCard
-            label="Demandes en cours"
+            label="En cours"
+            hint="En attente, acceptées ou en vérification"
             value={activeCount}
-            icon={Hourglass}
+            emoji="⏳"
+            tone="amber"
           />
           <StatCard
-            label="Demandes au total"
+            label="Clôturées"
+            hint="Sur cette page de l'historique"
+            value={terminees}
+            emoji="🏁"
+            tone="green"
+          />
+          <StatCard
+            label="Au total"
+            hint="Toutes vos demandes depuis le début"
             value={requestsPagination.total || requests.length}
-            icon={FileText}
+            emoji="📚"
           />
         </section>
       </Reveal>
 
-      {showForm && (
-        <NewRequestForm
-          onClose={() => setShowForm(false)}
-          onAddRequest={addRequest}
-        />
-      )}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            key="formulaire"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
+            className="overflow-hidden"
+          >
+            <NewRequestForm onClose={() => setShowForm(false)} onAddRequest={addRequest} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {hasActiveRequest && !showForm && (
         <Reveal delay={0.15}>
-          <div
-            role="status"
-            className="rounded-2xl border border-amber-200 bg-amber-50 p-5"
-          >
-            <h3 className="font-semibold text-amber-800">
-              Une demande est déjà en cours
-            </h3>
-            <p className="mt-1 text-sm text-amber-700">
-              Vous pourrez créer une nouvelle demande lorsque votre demande
-              actuelle sera terminée ou rejetée.
+          <Callout tone="warning" emoji="⏳" title="Une demande est déjà en cours">
+            Vous pourrez créer une nouvelle demande lorsque celle-ci sera terminée ou refusée.
+            Suivez sa progression ci-dessous.
+          </Callout>
+        </Reveal>
+      )}
+
+      {/* ---------- Comment ça marche ---------- */}
+      {!showForm && (
+        <Reveal delay={0.18}>
+          <section aria-label="Comment ça marche" className="card overflow-hidden p-5 sm:p-6">
+            <p className="mb-4 flex items-center gap-2 font-display text-base font-bold text-ink">
+              <span aria-hidden>🗺️</span> Comment ça marche ?
             </p>
-          </div>
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {PARCOURS.map(([e, titre, texte], i) => (
+                <motion.li
+                  key={titre}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.25 + i * 0.07 }}
+                  className="group relative rounded-2xl bg-canvas/80 p-3.5 ring-1 ring-line/70 transition hover:-translate-y-1 hover:bg-brand-soft/60"
+                >
+                  <span className="absolute right-3 top-2.5 font-display text-xs font-extrabold text-brand/40">
+                    {i + 1}
+                  </span>
+                  <span aria-hidden className="block text-2xl transition-transform group-hover:scale-125">
+                    {e}
+                  </span>
+                  <p className="mt-2 text-sm font-bold leading-tight text-ink">{titre}</p>
+                  <p className="mt-0.5 text-xs text-muted">{texte}</p>
+                </motion.li>
+              ))}
+            </ol>
+          </section>
         </Reveal>
       )}
 
       {/* ---------- Historique ---------- */}
-      <Reveal delay={0.2}>
-        <RequestHistory
-          requests={requests}
-          onProofUploaded={() => fetchRequests(requestsPagination.current_page)}
-        />
-      </Reveal>
+      <Reveal delay={0.22}>
+        <Panel
+          emoji="📂"
+          title="Mes demandes"
+          description="Suivez chaque demande, de l'envoi à la clôture."
+          count={requestsPagination.total || requests.length || undefined}
+        >
+          {!chargement && requests.length === 0 ? (
+            <EmptyState
+              emoji="🌱"
+              title="Aucune demande pour l'instant"
+              description="Besoin d'argent pour une mission, un achat ou un déplacement ? Créez votre première demande : le gestionnaire sera prévenu immédiatement."
+              action={
+                !showForm && (
+                  <button type="button" onClick={() => setShowForm(true)} className={primaryBtnClass}>
+                    <Plus size={18} /> Créer ma première demande
+                  </button>
+                )
+              }
+            />
+          ) : (
+            <RequestHistory
+              requests={requests}
+              loading={chargement}
+              onProofUploaded={() => fetchRequests(requestsPagination.current_page)}
+            />
+          )}
 
-      <Pagination
-        current={requestsPagination.current_page}
-        last={requestsPagination.last_page}
-        total={requestsPagination.total}
-        onChange={changerPage}
-      />
+          <Pagination
+            current={requestsPagination.current_page}
+            last={requestsPagination.last_page}
+            total={requestsPagination.total}
+            onChange={changerPage}
+          />
+        </Panel>
+      </Reveal>
 
       <MoneyFlow event={moneyEvent} onDone={clearMoneyEvent} />
     </div>

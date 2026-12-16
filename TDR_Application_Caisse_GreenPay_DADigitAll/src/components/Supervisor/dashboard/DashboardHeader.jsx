@@ -1,21 +1,20 @@
-import ExportButtons from "../exports/ExportButtons";
+import { PageHeader } from "../../ui/Kit";
+import { dateDuJour } from "../../ui/meta";
 
-export default function DashboardHeader() {
-    return (
-        <div className="flex justify-between items-center">
-
-            <div>
-
-                <h1 className="text-3xl font-bold">
-                    Supervision financière
-                </h1>
-
-                <p className="text-gray-500 mt-1">
-                    Vue consolidée · GreenPay & DA Digit All
-                </p>
-
-            </div>
-
-        </div>
-    );
+export default function DashboardHeader({ historique = false }) {
+  return historique ? (
+    <PageHeader
+      emoji="🗂️"
+      eyebrow="Espace superviseur"
+      title="Historique des demandes"
+      description="Toutes les demandes traitées dans les deux entreprises, avec leur statut final."
+    />
+  ) : (
+    <PageHeader
+      emoji="👑"
+      eyebrow={`Espace superviseur · ${dateDuJour()}`}
+      title="Supervision financière"
+      description="Vue consolidée de GreenPay et DA Digit All : soldes, flux du mois et dernières demandes."
+    />
+  );
 }

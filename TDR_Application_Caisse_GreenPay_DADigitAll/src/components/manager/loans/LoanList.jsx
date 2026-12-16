@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowRight } from "lucide-react";
+import { motion } from "framer-motion";
+import { CalendarDays, Undo2 } from "lucide-react";
 
 import { CompanyLogo, Pagination, Reveal, fcfa } from "../../ui/DashboardKit";
+import { EmptyState, SkeletonRows } from "../../ui/Kit";
+import { formatDate } from "../../ui/meta";
 import { outlineBtnClass } from "../../ui/styles";
 import { companyFromName } from "../../../theme/companies";
 
@@ -12,7 +15,11 @@ function Caisse({ caisse }) {
 
   return (
     <span className="flex min-w-0 items-center gap-2">
-      {key && <CompanyLogo companyKey={key} size={34} />}
+      {key ? (
+        <CompanyLogo companyKey={key} size={34} />
+      ) : (
+        <span aria-hidden className="grid size-[34px] place-items-center rounded-xl bg-brand-soft">🏦</span>
+      )}
       <span className="truncate font-semibold text-ink">{caisse?.nom}</span>
     </span>
   );
@@ -31,11 +38,18 @@ export default function LoanList({ emprunts, onRepay, loading = false }) {
   }, [emprunts.length]);
 
   if (loading) {
-    return <p className="text-muted">Chargement des emprunts...</p>;
+    return <SkeletonRows rows={3} label="Chargement des emprunts…" />;
   }
 
   if (emprunts.length === 0) {
-    return <p className="text-muted">Aucun emprunt enregistré.</p>;
+    return (
+      <EmptyState
+        compact
+        emoji="🤝"
+        title="Aucun emprunt enregistré"
+        description="Les prêts entre caisses apparaîtront ici. Lancez-en un depuis le tableau de bord, bouton « Emprunt intercaisses »."
+      />
+    );
   }
 
   return (
@@ -48,28 +62,57 @@ export default function LoanList({ emprunts, onRepay, loading = false }) {
         const estEnCours =
           emprunt.statut === "en_cours" || emprunt.statut === "en cours";
 
-        const date = new Date(
-          emprunt.date_emprunt ?? emprunt.created_at,
-        ).toLocaleDateString("fr-FR");
+        const date = formatDate(emprunt.date_emprunt ?? emprunt.created_at, {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        });
 
         return (
           <Reveal key={emprunt.id} delay={Math.min(i * 0.04, 0.3)}>
-            <article className="rounded-2xl border border-line bg-surface p-5 transition-shadow hover:shadow-md">
+            <article
+              className={`relative overflow-hidden rounded-3xl border bg-surface p-5 transition hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-26px_var(--glow)] ${
+                estEnCours ? "border-amber-200" : "border-line"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`absolute inset-y-0 left-0 w-1.5 ${estEnCours ? "bg-amber-400" : "bg-emerald-500"}`}
+              />
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <Caisse caisse={preteuse} />
-                    <ArrowRight size={18} className="shrink-0 text-muted" />
+                    <span className="relative flex w-14 shrink-0 items-center" aria-label="prête à">
+                      <span className="h-0.5 w-full rounded-full bg-linear-to-r from-line via-brand/40 to-line" />
+                      {estEnCours && (
+                        <motion.span
+                          aria-hidden
+                          className="absolute top-1/2 -translate-y-1/2 text-sm"
+                          animate={{ left: ["0%", "80%"] }}
+                          transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+                        >
+                          💸
+                        </motion.span>
+                      )}
+                      <span aria-hidden className="absolute -right-1 top-1/2 -translate-y-1/2 text-xs text-brand">▶</span>
+                    </span>
                     <Caisse caisse={emprunteuse} />
                   </div>
 
-                  <p className="mt-3 text-muted">{emprunt.motif}</p>
-                  <p className="mt-1 text-sm text-muted">{date}</p>
+                  {emprunt.motif && (
+                    <p className="mt-3 text-ink/85">
+                      <span aria-hidden>📝</span> {emprunt.motif}
+                    </p>
+                  )}
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                    <CalendarDays size={14} /> {date}
+                  </p>
                 </div>
 
                 <div className="text-right">
-                  <p className="text-lg font-bold tabular-nums text-ink">
-                    {fcfa(emprunt.montant)} FCFA
+                  <p className="num font-display text-xl font-extrabold text-ink">
+                    {fcfa(emprunt.montant)} <span className="text-sm font-semibold text-muted">FCFA</span>
                   </p>
 
                   <span
@@ -79,19 +122,22 @@ export default function LoanList({ emprunts, onRepay, loading = false }) {
                         : "bg-emerald-100 text-emerald-800"
                     }`}
                   >
-                    {estEnCours ? "En cours" : "Remboursé"}
+                    {estEnCours ? "⏳ En cours" : "✅ Remboursé"}
                   </span>
                 </div>
               </div>
 
               {estEnCours && (
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-amber-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-amber-900/80">
+                    💡 Cliquez une fois l'argent rendu à la caisse prêteuse.
+                  </p>
                   <button
                     type="button"
                     onClick={() => onRepay(emprunt.id)}
-                    className={outlineBtnClass}
+                    className={`${outlineBtnClass} shrink-0`}
                   >
-                    Rembourser
+                    <Undo2 size={16} /> Rembourser
                   </button>
                 </div>
               )}

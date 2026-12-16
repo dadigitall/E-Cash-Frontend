@@ -17,6 +17,7 @@ import Rapport from "../components/Supervisor/rapport/Rapport";
 import Employee from "../components/Supervisor/employee/Employee";
 
 import IntercashLoansPage from "../pages/loans/IntercashLoansPage";
+import NotFoundPage from "../pages/NotFoundPage";
 
 export default function AppRoutes() {
   return (
@@ -50,6 +51,8 @@ export default function AppRoutes() {
         <Route path="superviseur/rapport" element={<Rapport />} />
         <Route path="superviseur/emprunts" element={<IntercashLoansPage />} />
       </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

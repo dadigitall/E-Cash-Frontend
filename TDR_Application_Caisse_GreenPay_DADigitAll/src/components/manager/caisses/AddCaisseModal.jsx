@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 
 import api from "../../../services/api";
-import {
-  ghostBtnClass,
-  inputClass,
-  labelClass,
-  primaryBtnClass,
-} from "../../ui/styles";
+import { CompanyLogo, fcfa } from "../../ui/DashboardKit";
+import { Callout, EmojiBadge, SkeletonRows } from "../../ui/Kit";
+import { Field } from "../../ui/Field";
+import { ghostBtnClass, inputClass, primaryBtnClass } from "../../ui/styles";
+import { companyFromName } from "../../../theme/companies";
 
 const FORM_VIDE = { nom: "", entreprise_id: "", solde: "0" };
 
@@ -117,126 +116,183 @@ export default function AddCaisseModal({ isOpen, onClose, onSuccess }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-caisse-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-md"
     >
       <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.97 }}
+        initial={{ opacity: 0, y: 26, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-        className="w-full max-w-lg rounded-3xl bg-surface p-6 text-ink shadow-2xl"
+        transition={{ type: "spring", stiffness: 320, damping: 28 }}
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] bg-surface text-ink shadow-[0_40px_80px_-30px_rgba(10,20,40,0.55)]"
       >
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1.5 animate-gradient bg-linear-to-r from-brand via-accent to-brand bg-[length:200%_100%]"
+        />
+
         {/* HEADER */}
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="add-caisse-title" className="text-xl font-semibold">
-              Ajouter une caisse
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Créez une nouvelle caisse pour une entreprise.
-            </p>
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-7">
+          <div className="flex items-start gap-4">
+            <EmojiBadge emoji="🏦" size="md" />
+            <div>
+              <h2 id="add-caisse-title" className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+                Ajouter une caisse
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Une caisse finance les demandes des employés de son entreprise.
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={handleClose}
             aria-label="Fermer"
-            className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-brand-soft hover:text-ink"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:rotate-90 hover:bg-brand-soft hover:text-ink"
           >
             <X size={20} />
           </button>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-          >
-            {error}
-          </div>
-        )}
+        <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+          {error && <Callout tone="danger" className="mb-5">{error}</Callout>}
 
-        {success && (
-          <div
-            role="status"
-            className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
-          >
-            {success}
-          </div>
-        )}
+          {success && (
+            <Callout tone="success" emoji="🎉" className="mb-5">
+              {success}
+            </Callout>
+          )}
 
-        {loadingEntreprises ? (
-          <div className="py-10 text-center text-muted">
-            Chargement des entreprises...
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className={labelClass}>Nom de la caisse</label>
-              <input
-                type="text"
-                name="nom"
-                value={form.nom}
-                onChange={handleChange}
+          {loadingEntreprises ? (
+            <SkeletonRows rows={3} label="Chargement des entreprises…" />
+          ) : (
+            <form id="form-add-caisse" onSubmit={handleSubmit} className="space-y-5">
+              <Field
+                label="Nom de la caisse"
+                emoji="🏷️"
+                htmlFor="caisse-nom"
                 required
-                className={inputClass}
-                placeholder="Ex : Caisse principale"
-              />
-            </div>
+                hint="Un nom court et clair, visible par les gestionnaires (ex. « Caisse principale GreenPay »)."
+              >
+                <input
+                  id="caisse-nom"
+                  type="text"
+                  name="nom"
+                  value={form.nom}
+                  onChange={handleChange}
+                  required
+                  className={inputClass}
+                  placeholder="Ex : Caisse principale"
+                />
+              </Field>
 
-            <div>
-              <label className={labelClass}>Entreprise</label>
-              <select
-                name="entreprise_id"
-                value={form.entreprise_id}
-                onChange={handleChange}
+              <Field
+                label="Entreprise propriétaire"
+                emoji="🏢"
                 required
-                className={inputClass}
+                hint="La caisse paiera uniquement les demandes des employés de cette entreprise."
               >
-                <option value="">Sélectionner une entreprise</option>
-                {entreprises.map((entreprise) => (
-                  <option key={entreprise.id} value={entreprise.id}>
-                    {entreprise.nom}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {/* Select natif conservé (requis + valeur envoyée à l'API) */}
+                <select
+                  name="entreprise_id"
+                  value={form.entreprise_id}
+                  onChange={handleChange}
+                  required
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                >
+                  <option value="">Sélectionner une entreprise</option>
+                  {entreprises.map((entreprise) => (
+                    <option key={entreprise.id} value={entreprise.id}>
+                      {entreprise.nom}
+                    </option>
+                  ))}
+                </select>
+                <div role="radiogroup" aria-label="Entreprise" className="grid gap-3 sm:grid-cols-2">
+                  {entreprises.map((entreprise) => {
+                    const key = companyFromName(entreprise.nom);
+                    const selected = String(form.entreprise_id) === String(entreprise.id);
+                    return (
+                      <button
+                        key={entreprise.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-company={key ?? undefined}
+                        onClick={() => setForm((prev) => ({ ...prev, entreprise_id: String(entreprise.id) }))}
+                        className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${
+                          selected
+                            ? "border-brand bg-brand-soft shadow-[0_12px_24px_-16px_var(--glow)]"
+                            : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/40"
+                        }`}
+                      >
+                        {key ? (
+                          <CompanyLogo companyKey={key} size={36} />
+                        ) : (
+                          <span aria-hidden className="text-xl">🏢</span>
+                        )}
+                        <span className="font-semibold text-ink">{entreprise.nom}</span>
+                        {selected && <span className="ml-auto text-brand">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
 
-            <div>
-              <label className={labelClass}>Solde initial</label>
-              <input
-                type="number"
-                name="solde"
-                value={form.solde}
-                onChange={handleChange}
-                min="0"
-                step="0.01"
-                className={inputClass}
-              />
-              <p className="mt-1 text-xs text-muted">
-                Vous pouvez laisser 0 si la caisse sera approvisionnée plus
-                tard.
-              </p>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <button
-                type="button"
-                onClick={handleClose}
-                className={ghostBtnClass}
+              <Field
+                label="Solde initial"
+                emoji="💵"
+                htmlFor="caisse-solde"
+                optional
+                hint="L'argent déjà présent dans la caisse. Laissez 0 si elle sera approvisionnée plus tard."
               >
-                Annuler
-              </button>
+                <div className="relative">
+                  <input
+                    id="caisse-solde"
+                    type="number"
+                    name="solde"
+                    value={form.solde}
+                    onChange={handleChange}
+                    min="0"
+                    step="0.01"
+                    className={`${inputClass} num pr-20`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-deep">
+                    FCFA
+                  </span>
+                </div>
+                {Number(form.solde) > 0 && (
+                  <p className="mt-2 text-sm font-medium text-emerald-700">
+                    💰 La caisse démarrera avec {fcfa(form.solde)} FCFA.
+                  </p>
+                )}
+              </Field>
+            </form>
+          )}
+        </div>
 
-              <button
-                type="submit"
-                disabled={loading || loadingEntreprises}
-                className={primaryBtnClass}
-              >
-                {loading ? "Création..." : "Créer la caisse"}
-              </button>
-            </div>
-          </form>
-        )}
+        <div className="flex flex-col-reverse gap-3 border-t border-line bg-canvas/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+          <button type="button" onClick={handleClose} className={ghostBtnClass}>
+            Annuler
+          </button>
+
+          <button
+            type="submit"
+            form="form-add-caisse"
+            disabled={loading || loadingEntreprises}
+            className={primaryBtnClass}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={17} className="animate-spin" /> Création…
+              </>
+            ) : (
+              <>
+                <Plus size={17} strokeWidth={2.6} /> Créer la caisse
+              </>
+            )}
+          </button>
+        </div>
       </motion.div>
     </div>
   );

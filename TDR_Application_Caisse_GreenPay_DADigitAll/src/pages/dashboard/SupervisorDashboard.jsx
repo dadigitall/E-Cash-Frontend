@@ -131,8 +131,8 @@ export default function SupervisorDashboard() {
   const demandesVisibles = filteredDemandes.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <DashboardHeader />
+    <div className="space-y-8">
+      <DashboardHeader historique={isHistorique} />
 
       {isHistorique ? (
         <Reveal>

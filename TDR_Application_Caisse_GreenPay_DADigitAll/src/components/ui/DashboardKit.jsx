@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import daLogo from "../../assets/logos/da-digit-all.png";
 import gpEmblem from "../../assets/logos/greenpay-emblem.png";
+import { TONES, statutMeta } from "./meta";
 
 export const fcfa = (n) =>
   new Intl.NumberFormat("fr-FR")
@@ -116,7 +117,53 @@ function useTilt(maxX = 6, maxY = 7) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Carte de solde (manager, superviseur uniquement)                    */
+/* Motif décoratif des cartes de solde (vagues SVG)                    */
+/* ------------------------------------------------------------------ */
+function Vagues() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 400 200"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 size-full opacity-[0.16]"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <path
+          key={i}
+          d={`M0 ${120 + i * 18} C 90 ${80 + i * 18}, 170 ${170 + i * 18}, 260 ${120 + i * 18} S 400 ${90 + i * 18}, 400 ${90 + i * 18}`}
+          fill="none"
+          stroke="white"
+          strokeWidth="1.5"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/* Puce de carte bancaire */
+function Puce() {
+  return (
+    <svg aria-hidden viewBox="0 0 40 30" className="h-7 w-9 drop-shadow-sm">
+      <defs>
+        <linearGradient id="puce-or" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff1b8" />
+          <stop offset="1" stopColor="#c9a227" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="38" height="28" rx="6" fill="url(#puce-or)" />
+      <path
+        d="M1 11h11M1 19h11M28 11h11M28 19h11M12 1v28M28 1v28M12 15h16"
+        stroke="#8a6b0f"
+        strokeOpacity=".55"
+        strokeWidth="1.2"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Carte de solde (manager, superviseur)                               */
 /* ------------------------------------------------------------------ */
 export function BalanceCard({
   label = "Solde de la caisse",
@@ -124,56 +171,77 @@ export function BalanceCard({
   companyKey,
   ratio,
   ratioLabel,
+  emoji,
+  caption,
 }) {
   const { reduce, rotateX, rotateY, sheen, handlers } = useTilt();
   const shown = useCountUp(Number(value) || 0, reduce);
   const pct = ratio == null ? null : Math.max(0, Math.min(100, ratio));
+  const bas = Number(value) <= 0;
 
   return (
     <div style={{ perspective: 900 }} data-company={companyKey}>
       <motion.div
         {...handlers}
+        whileHover={reduce ? undefined : { scale: 1.015 }}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-        className="relative flex min-h-[172px] flex-col justify-between overflow-hidden rounded-3xl bg-linear-to-br from-brand to-brand-deep p-6 text-white shadow-[0_24px_40px_-24px_var(--glow)]"
+        className="relative flex min-h-[190px] flex-col justify-between overflow-hidden rounded-[1.75rem] bg-linear-to-br from-brand via-brand to-brand-deep p-6 text-white shadow-[0_28px_44px_-26px_var(--glow)]"
       >
+        <Vagues />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-accent/30 blur-2xl"
+        />
         <motion.div
           aria-hidden
           style={{ backgroundImage: sheen }}
           className="pointer-events-none absolute inset-0"
         />
 
-        <div className="relative flex items-center justify-between gap-3">
-          <span className="text-[15px] opacity-85">{label}</span>
-          {companyKey && <CompanyLogo companyKey={companyKey} size={40} />}
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Puce />
+            <span className="text-[15px] font-semibold opacity-90">{label}</span>
+          </div>
+          {companyKey ? (
+            <CompanyLogo companyKey={companyKey} size={42} />
+          ) : (
+            <span aria-hidden className="text-3xl drop-shadow-md animate-float">
+              {emoji ?? "💰"}
+            </span>
+          )}
         </div>
 
-        <div
-          className="relative flex items-baseline gap-2"
-          style={{ transform: "translateZ(30px)" }}
-        >
-          {/* translate="no" : le navigateur ne touche pas au nombre animé */}
-          <span
-            className="text-4xl font-bold tracking-tight tabular-nums"
-            translate="no"
-          >
-            {String(fcfa(shown))}
-          </span>
-          <small className="text-[15px] font-semibold opacity-80">FCFA</small>
+        <div className="relative" style={{ transform: "translateZ(30px)" }}>
+          <div className="flex items-baseline gap-2">
+            {/* translate="no" : le navigateur ne touche pas au nombre animé */}
+            <span
+              className="font-display text-[2.6rem] font-extrabold leading-none tracking-tight tabular-nums"
+              translate="no"
+            >
+              {String(fcfa(shown))}
+            </span>
+            <small className="text-[15px] font-bold opacity-80">FCFA</small>
+          </div>
+          {caption && <p className="mt-1.5 text-[12.5px] opacity-80">{caption}</p>}
+          {bas && !caption && (
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[12px] font-semibold">
+              <span aria-hidden>🪫</span> Caisse vide : pensez à l'approvisionner
+            </p>
+          )}
         </div>
 
         {pct != null && (
           <div className="relative" style={{ transform: "translateZ(18px)" }}>
-            <div className="h-[7px] overflow-hidden rounded-full bg-white/20">
+            <div className="h-2 overflow-hidden rounded-full bg-white/20">
               <motion.div
-                className="h-full rounded-full bg-accent"
+                className="h-full rounded-full bg-linear-to-r from-accent to-white"
                 initial={{ width: reduce ? `${pct}%` : 0 }}
                 animate={{ width: `${pct}%` }}
                 transition={{ duration: 1.1, ease: EASE }}
               />
             </div>
-            {ratioLabel && (
-              <p className="mt-2 text-[12.5px] opacity-85">{ratioLabel}</p>
-            )}
+            {ratioLabel && <p className="mt-2 text-[12.5px] opacity-85">{ratioLabel}</p>}
           </div>
         )}
       </motion.div>
@@ -184,37 +252,69 @@ export function BalanceCard({
 /* ------------------------------------------------------------------ */
 /* Bannière d'accueil de l'employé : aux couleurs de son entreprise    */
 /* ------------------------------------------------------------------ */
-export function HeroBanner({ title, subtitle, companyKey, children }) {
-  const { rotateX, rotateY, sheen, handlers } = useTilt(3, 3.5);
+export function HeroBanner({ title, subtitle, companyKey, children, emoji }) {
+  const { reduce, rotateX, rotateY, sheen, handlers } = useTilt(3, 3.5);
 
   return (
     <div style={{ perspective: 1100 }}>
       <motion.div
         {...handlers}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-        className="relative overflow-hidden rounded-3xl bg-linear-to-br from-brand to-brand-deep p-6 text-white shadow-[0_24px_40px_-26px_var(--glow)] sm:p-8"
+        className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-brand via-brand to-brand-deep p-6 text-white shadow-[0_28px_44px_-28px_var(--glow)] sm:p-9"
       >
+        <Vagues />
         <motion.div
           aria-hidden
           style={{ backgroundImage: sheen }}
           className="pointer-events-none absolute inset-0"
         />
-        <div
+        <motion.div
           aria-hidden
-          className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-white/10 blur-2xl"
+          className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-accent/30 blur-3xl"
+          animate={reduce ? undefined : { scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
         />
+        {/* Emojis décoratifs */}
+        {!reduce && (
+          <>
+            <motion.span
+              aria-hidden
+              className="pointer-events-none absolute right-[30%] top-4 hidden text-3xl opacity-80 md:block"
+              animate={{ y: [0, -10, 0], rotate: [0, 10, 0] }}
+              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            >
+              🪙
+            </motion.span>
+            <motion.span
+              aria-hidden
+              className="pointer-events-none absolute bottom-3 right-[42%] hidden text-2xl opacity-70 md:block"
+              animate={{ y: [0, 8, 0], rotate: [0, -12, 0] }}
+              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            >
+              💸
+            </motion.span>
+          </>
+        )}
 
         <div
           className="relative flex flex-wrap items-center justify-between gap-5"
           style={{ transform: "translateZ(24px)" }}
         >
           <div className="flex items-center gap-4">
-            {companyKey && <CompanyLogo companyKey={companyKey} size={56} />}
+            {companyKey ? (
+              <CompanyLogo companyKey={companyKey} size={64} />
+            ) : (
+              emoji && (
+                <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-white/15 text-4xl ring-1 ring-white/25">
+                  {emoji}
+                </span>
+              )
+            )}
             <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 {title}
               </h1>
-              {subtitle && <p className="mt-0.5 text-white/80">{subtitle}</p>}
+              {subtitle && <p className="mt-1 text-white/80">{subtitle}</p>}
             </div>
           </div>
           {children}
@@ -225,67 +325,93 @@ export function HeroBanner({ title, subtitle, companyKey, children }) {
 }
 
 /* ------------------------------------------------------------------ */
-export function StatCard({ label, value, unit, icon: Icon }) {
+export function StatCard({ label, value, unit, icon: Icon, emoji, hint, tone = "brand" }) {
   const reduce = useReducedMotion();
   const isNumber = typeof value === "number";
   const shown = useCountUp(isNumber ? value : 0, reduce);
 
+  const tones = {
+    brand: "from-brand-soft to-surface text-brand",
+    green: "from-emerald-100 to-surface text-emerald-600",
+    red: "from-rose-100 to-surface text-rose-600",
+    amber: "from-amber-100 to-surface text-amber-600",
+  };
+
   return (
     <motion.div
-      whileHover={reduce ? undefined : { y: -3 }}
-      transition={{ duration: 0.2 }}
-      className="flex flex-col justify-between gap-3 rounded-3xl border border-line bg-surface p-5"
+      whileHover={reduce ? undefined : { y: -4 }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+      className="card group relative flex h-full flex-col justify-between gap-4 overflow-hidden p-5"
     >
-      <span className="flex items-center gap-2 text-[15px] text-muted">
-        {Icon && (
-          <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand">
-            <Icon size={17} />
-          </span>
-        )}
-        <span>{label}</span>
-      </span>
-      <div className="flex items-baseline gap-2 text-3xl font-bold tracking-tight text-ink tabular-nums">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-brand-soft/70 blur-2xl transition-opacity group-hover:opacity-100"
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <div>
+          <span className="text-[15px] font-semibold text-ink">{label}</span>
+          {hint && <p className="mt-0.5 text-xs leading-snug text-muted">{hint}</p>}
+        </div>
+        <span
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl bg-linear-to-br ring-1 ring-black/5 ${tones[tone] ?? tones.brand}`}
+        >
+          {emoji ? (
+            <span aria-hidden className="text-xl transition-transform group-hover:scale-125 group-hover:rotate-6">
+              {emoji}
+            </span>
+          ) : (
+            Icon && <Icon size={19} />
+          )}
+        </span>
+      </div>
+      <div className="relative flex items-baseline gap-2 font-display text-[2rem] font-extrabold leading-none tracking-tight text-ink tabular-nums">
         {/* Un seul span stable pour le nombre animé */}
         <span translate="no">
-          {String(isNumber ? (unit === "FCFA" ? fcfa(shown) : shown) : value)}
+          {String(isNumber ? (unit === "FCFA" ? fcfa(shown) : Math.round(shown)) : value)}
         </span>
-        {unit && (
-          <small className="text-sm font-semibold text-muted">{unit}</small>
-        )}
+        {unit && <small className="font-sans text-sm font-semibold text-muted">{unit}</small>}
       </div>
     </motion.div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-const STATUTS = {
-  en_attente: ["En attente", "bg-amber-100 text-amber-800"],
-  acceptee: ["Acceptée", "bg-brand-soft text-brand-deep"],
-  preuve_envoyee: ["Preuve envoyée", "bg-sky-100 text-sky-800"],
-  terminee: ["Terminée", "bg-emerald-100 text-emerald-800"],
-  rejetee: ["Rejetée", "bg-rose-100 text-rose-800"],
-};
-
+/* Badge de statut (emoji + couleur)                                   */
+/* ------------------------------------------------------------------ */
 export function StatusBadge({ statut }) {
-  const [label, classes] = STATUTS[statut] ?? [
-    String(statut ?? "").replace(/_/g, " "),
-    "bg-slate-100 text-slate-700",
-  ];
+  const m = statutMeta(statut);
   return (
     <span
-      className={`inline-block min-w-24 rounded-full px-3.5 py-1.5 text-center text-[13px] font-semibold ${classes}`}
+      title={m.hint}
+      className={`inline-flex min-w-24 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-center text-[13px] font-semibold ring-1 ${TONES[m.tone] ?? TONES.slate}`}
     >
-      {label}
+      <span aria-hidden>{m.emoji}</span>
+      {m.label}
     </span>
   );
 }
 
 /* ------------------------------------------------------------------ */
+/* Pagination (avec « … » quand il y a beaucoup de pages)              */
+/* ------------------------------------------------------------------ */
+function pagesVisibles(current, last) {
+  const set = new Set([1, last, current - 1, current, current + 1]);
+  const pages = [...set].filter((p) => p >= 1 && p <= last).sort((a, b) => a - b);
+  const out = [];
+  let prev = 0;
+  for (const p of pages) {
+    if (prev && p - prev > 1) out.push(`…${p}`);
+    out.push(p);
+    prev = p;
+  }
+  return out;
+}
+
 export function Pagination({ current, last, total, onChange }) {
   if (last <= 1) return null;
 
   const base =
-    "grid h-10 min-w-10 place-items-center rounded-xl px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-40";
+    "grid h-10 min-w-10 place-items-center rounded-xl px-3 text-sm font-semibold transition active:scale-95 disabled:pointer-events-none disabled:opacity-40";
 
   return (
     <nav aria-label="Pagination" className="pt-6">
@@ -295,40 +421,46 @@ export function Pagination({ current, last, total, onChange }) {
           aria-label="Page précédente"
           disabled={current === 1}
           onClick={() => onChange(current - 1)}
-          className={`${base} border border-line bg-surface text-ink hover:bg-brand-soft`}
+          className={`${base} border border-line bg-surface text-ink hover:-translate-x-0.5 hover:bg-brand-soft`}
         >
           <ChevronLeft size={18} />
         </button>
 
-        {Array.from({ length: last }, (_, i) => i + 1).map((page) => (
-          <button
-            key={page}
-            type="button"
-            aria-current={page === current ? "page" : undefined}
-            onClick={() => onChange(page)}
-            className={`${base} ${
-              page === current
-                ? "bg-brand font-semibold text-white"
-                : "border border-line bg-surface text-ink hover:bg-brand-soft"
-            }`}
-          >
-            {page}
-          </button>
-        ))}
+        {pagesVisibles(current, last).map((page) =>
+          typeof page === "string" ? (
+            <span key={page} className="px-1 text-muted">
+              …
+            </span>
+          ) : (
+            <button
+              key={page}
+              type="button"
+              aria-current={page === current ? "page" : undefined}
+              onClick={() => onChange(page)}
+              className={`${base} ${
+                page === current
+                  ? "bg-linear-to-br from-brand to-brand-deep text-white shadow-[0_8px_18px_-10px_var(--glow)]"
+                  : "border border-line bg-surface text-ink hover:bg-brand-soft"
+              }`}
+            >
+              {page}
+            </button>
+          ),
+        )}
 
         <button
           type="button"
           aria-label="Page suivante"
           disabled={current === last}
           onClick={() => onChange(current + 1)}
-          className={`${base} border border-line bg-surface text-ink hover:bg-brand-soft`}
+          className={`${base} border border-line bg-surface text-ink hover:translate-x-0.5 hover:bg-brand-soft`}
         >
           <ChevronRight size={18} />
         </button>
       </div>
       {total > 0 && (
-        <p className="pt-2 text-center text-sm text-muted">
-          {`Page ${current} sur ${last}`}
+        <p className="pt-2.5 text-center text-xs font-medium text-muted">
+          {`📄 Page ${current} sur ${last} · ${total} élément${total > 1 ? "s" : ""}`}
         </p>
       )}
     </nav>

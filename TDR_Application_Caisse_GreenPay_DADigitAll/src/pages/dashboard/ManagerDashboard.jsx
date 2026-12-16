@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { UserPlus } from "lucide-react";
+import { motion } from "framer-motion";
+import { UserPlus, Wallet } from "lucide-react";
 
-import DashboardHeader from "../../components/manager/dashboard/DashboardHeader";
 import StatsCards from "../../components/manager/StatsCards";
 import AlertSoldeInsuffisant from "../../components/manager/AlertSoldeInsuffisant";
 import PendingRequests from "../../components/manager/requests/PendingRequests";
@@ -17,6 +17,11 @@ import SupplyCaisseModal from "../../components/manager/caisses/SupplyCaisseModa
 import MoneyFlow from "../../components/ui/MoneyFlow";
 import { Pagination, Reveal } from "../../components/ui/DashboardKit";
 import { useForceNeutralTheme } from "../../theme/CompanyThemeProvider";
+import { useAuth } from "../../context/AuthContext";
+import { PageHeader } from "../../components/ui/Kit";
+import { toast } from "../../components/ui/toast";
+import { accentBtnClass, primaryBtnClass } from "../../components/ui/styles";
+import { dateDuJour, salutation } from "../../components/ui/meta";
 import { normaliser } from "../../theme/companies";
 import api from "../../services/api";
 
@@ -25,6 +30,9 @@ const NOMS_CAISSES_BASE = ["greenpay", "da digit all"];
 export default function ManagerDashboard() {
   // Le manager voit les deux entreprises : thème neutre
   useForceNeutralTheme();
+
+  const { auth } = useAuth();
+  const user = auth?.user;
 
   const location = useLocation();
   const isHistorique = location.pathname === "/dashboard/historique";
@@ -132,11 +140,13 @@ export default function ManagerDashboard() {
       });
 
       await fetchDashboard();
+      toast.success("Demande validée sans justificatif", "Votre commentaire a été enregistré.");
     } catch (error) {
       console.error(error);
       console.error(error.response?.data);
 
-      alert(
+      toast.error(
+        "Validation impossible",
         error.response?.data?.message ||
           "Impossible de valider cette demande sans preuve.",
       );
@@ -156,7 +166,8 @@ export default function ManagerDashboard() {
     // Montant gardé avant que selectedDemande soit remis à null
     const montant = Number(
       selectedDemande?.montant ??
-        demandes.find((d) => d.id === id)?.montant ??
+        selectedDemande?.montant_estime ??
+        demandes.find((d) => d.id === id)?.montant_estime ??
         0,
     );
 
@@ -177,13 +188,14 @@ export default function ManagerDashboard() {
       });
     } catch (error) {
       if (error.response?.status === 422) {
-        alert(
+        toast.error(
+          "Solde insuffisant",
           error.response.data?.message ||
             "Solde insuffisant pour cette opération.",
         );
       } else {
         console.error("Erreur :", error);
-        alert("Une erreur est survenue.");
+        toast.error("Une erreur est survenue", "La demande n'a pas pu être acceptée.");
       }
 
       throw error; // pour que le loading de la modal s'arrête proprement
@@ -195,8 +207,10 @@ export default function ManagerDashboard() {
       await api.post(`/demandes/${id}/rejeter`);
 
       await fetchDashboard();
+      toast.info("Demande refusée", "L'employé sera informé de votre décision.");
     } catch (error) {
       console.error(error);
+      toast.error("Refus impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -209,8 +223,10 @@ export default function ManagerDashboard() {
       await api.post(`/preuves/${id}/valider`);
 
       await fetchDashboard();
+      toast.success("Justificatif validé", "La dépense est clôturée.");
     } catch (error) {
       console.error(error);
+      toast.error("Validation impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -219,8 +235,10 @@ export default function ManagerDashboard() {
       await api.post(`/preuves/${id}/rejeter`);
 
       await fetchDashboard();
+      toast.info("Justificatif rejeté", "L'employé devra en déposer un nouveau.");
     } catch (error) {
       console.error(error);
+      toast.error("Rejet impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -234,7 +252,7 @@ export default function ManagerDashboard() {
 
       await fetchDashboard();
 
-      alert("Emprunt enregistré avec succès.");
+      toast.success("Emprunt enregistré", "Les fonds ont été transférés entre les caisses.");
     } catch (error) {
       console.error("Erreur emprunt :", error);
       console.error(error.response?.data);
@@ -269,6 +287,7 @@ export default function ManagerDashboard() {
         ),
         label: "Caisse approvisionnée",
       });
+      toast.success("Caisse approvisionnée", "Le nouveau solde est déjà à jour.");
     } catch (error) {
       console.error("Erreur approvisionnement :", error);
       console.error(error.response?.data);
@@ -280,24 +299,51 @@ export default function ManagerDashboard() {
   // AFFICHAGE
   // =====================================================
 
-  return (
-    <div className="space-y-6">
-      <DashboardHeader />
+  const salut = salutation();
+  const prenom = (user?.name ?? "").trim().split(/\s+/)[0];
 
+  // Raccourcis « à faire » : défilent jusqu'à la section concernée
+  const aFaire = [
+    {
+      id: "demandes-a-traiter",
+      emoji: "⏳",
+      valeur: demandes.length,
+      libelle: demandes.length > 1 ? "demandes à traiter" : "demande à traiter",
+      urgent: demandes.length > 0,
+    },
+    {
+      id: "preuves-a-verifier",
+      emoji: "🧾",
+      valeur: preuves.length,
+      libelle: preuves.length > 1 ? "justificatifs à vérifier" : "justificatif à vérifier",
+      urgent: preuves.length > 0,
+    },
+    {
+      id: "soldes-caisses",
+      emoji: "💰",
+      valeur: caisses.length,
+      libelle: caisses.length > 1 ? "caisses suivies" : "caisse suivie",
+      urgent: false,
+    },
+  ];
+
+  const allerA = (id) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  return (
+    <div className="space-y-8">
       {isHistorique ? (
         // ==========================================
         // PAGE HISTORIQUE
         // ==========================================
 
         <section className="space-y-6">
-          <Reveal>
-            <h1 className="text-2xl font-bold tracking-tight text-ink">
-              Historique des demandes
-            </h1>
-            <p className="mt-1 text-muted">
-              Consultez les demandes précédemment effectuées par les employés.
-            </p>
-          </Reveal>
+          <PageHeader
+            emoji="🗂️"
+            eyebrow="Espace gestionnaire"
+            title="Historique des demandes"
+            description="Toutes les demandes déjà traitées par l'équipe, des plus récentes aux plus anciennes."
+          />
 
           <Reveal delay={0.08}>
             <HistorySection demandes={historique} />
@@ -316,42 +362,104 @@ export default function ManagerDashboard() {
         // ==========================================
 
         <>
-          <Reveal className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setIsRequesterModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-deep active:scale-[0.98]"
-            >
-              <UserPlus size={18} />
-              Ajouter un utilisateur
-            </button>
+          <PageHeader
+            emoji="🧮"
+            eyebrow={`Espace gestionnaire · ${dateDuJour()}`}
+            title={prenom ? `${salut.texte}, ${prenom} ${salut.emoji}` : "Tableau de bord"}
+            description="Validez les demandes, vérifiez les justificatifs et gardez les caisses bien remplies."
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsSupplyModalOpen(true)}
+                  className={accentBtnClass}
+                >
+                  <Wallet size={18} />
+                  Approvisionner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRequesterModalOpen(true)}
+                  className={primaryBtnClass}
+                >
+                  <UserPlus size={18} />
+                  Ajouter un utilisateur
+                </button>
+              </>
+            }
+          />
+
+          {/* ---------- À faire aujourd'hui ---------- */}
+          <Reveal delay={0.05}>
+            <nav aria-label="À faire aujourd'hui" className="grid gap-3 sm:grid-cols-3">
+              {aFaire.map((t, i) => (
+                <motion.button
+                  key={t.id}
+                  type="button"
+                  onClick={() => allerA(t.id)}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 + i * 0.07 }}
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={`group flex items-center gap-4 rounded-3xl p-4 text-left transition ${
+                    t.urgent
+                      ? "bg-linear-to-br from-accent-soft to-surface ring-2 ring-accent/40"
+                      : "card"
+                  }`}
+                >
+                  <span className="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-2xl shadow-sm ring-1 ring-line">
+                    {t.urgent && (
+                      <span className="absolute -right-1 -top-1 size-3 rounded-full bg-rose-500 ring-2 ring-surface">
+                        <span className="absolute inset-0 animate-ping rounded-full bg-rose-400" />
+                      </span>
+                    )}
+                    <span aria-hidden className="transition-transform group-hover:scale-125">
+                      {t.emoji}
+                    </span>
+                  </span>
+                  <span>
+                    <span className="num block font-display text-3xl font-extrabold leading-none text-ink">
+                      {t.valeur}
+                    </span>
+                    <span className="text-sm font-medium text-muted">{t.libelle}</span>
+                  </span>
+                  <span aria-hidden className="ml-auto text-muted transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </motion.button>
+              ))}
+            </nav>
           </Reveal>
 
-          <StatsCards
-            caisses={caissesDashboard}
-            totalCaisses={caisses.length}
-          />
+          <div id="soldes-caisses" className="scroll-mt-28">
+            <StatsCards caisses={caissesDashboard} totalCaisses={caisses.length} />
+          </div>
 
           <Reveal delay={0.1}>
             <AlertSoldeInsuffisant />
           </Reveal>
 
           <Reveal delay={0.15}>
-            <PendingRequests
-              demandes={demandes}
-              onAccept={handleAccept}
-              onValidateWithoutProof={handleValidateWithoutProof}
-              onReject={handleReject}
-            />
+            <div id="demandes-a-traiter" className="scroll-mt-28">
+              <PendingRequests
+                demandes={demandes}
+                onAccept={handleAccept}
+                onValidateWithoutProof={handleValidateWithoutProof}
+                onReject={handleReject}
+              />
+            </div>
           </Reveal>
 
           <Reveal delay={0.2}>
-            <PendingProofs
-              preuves={preuves}
-              onValidate={handleValidateProof}
-              onReject={handleRejectProof}
-              onView={setSelectedProof}
-            />
+            <div id="preuves-a-verifier" className="scroll-mt-28">
+              <PendingProofs
+                preuves={preuves}
+                onValidate={handleValidateProof}
+                onReject={handleRejectProof}
+                onView={setSelectedProof}
+              />
+            </div>
           </Reveal>
 
           <Reveal delay={0.25}>

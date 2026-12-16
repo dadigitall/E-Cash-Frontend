@@ -1,9 +1,9 @@
 /*
-  Thème par entreprise — à importer dans index.css APRÈS @import "tailwindcss" :
-  @import "./styles/company-theme.css";
+  Thème par entreprise — importé dans index.css APRÈS @import "tailwindcss".
 
   Le thème est choisi par data-company="gp" | "da" posé sur <html>
-  (voir CompanyThemeProvider). Sans attribut : thème neutre (login, etc.).
+  (voir CompanyThemeProvider). Sans attribut : thème neutre (manager,
+  superviseur, connexion).
 */
 
 /* Expose les variables comme utilitaires : bg-brand, text-ink, border-line… */
@@ -12,6 +12,7 @@
   --color-brand-deep: var(--brand-deep);
   --color-brand-soft: var(--brand-soft);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -24,14 +25,15 @@
   --color-side-active-ink: var(--side-active-ink);
 }
 
-/* Neutre (défaut) */
+/* Neutre (défaut) : bleu nuit + or */
 :root,
 [data-company="neutral"] {
   --brand: #1f3a5f;
   --brand-deep: #14263f;
   --brand-soft: #e6ecf5;
   --accent: #c9a227;
-  --canvas: #f4f6f9;
+  --accent-soft: #f8f0d4;
+  --canvas: #f3f5f9;
   --surface: #ffffff;
   --ink: #121c2b;
   --muted: #5d6b7d;
@@ -50,6 +52,7 @@
   --brand-deep: #241761;
   --brand-soft: #e9e6fb;
   --accent: #f59e0b;
+  --accent-soft: #fdf0d5;
   --canvas: #f5f4fb;
   --surface: #ffffff;
   --ink: #191535;
@@ -69,6 +72,7 @@
   --brand-deep: #095a32;
   --brand-soft: #e0f4e8;
   --accent: #2fbf71;
+  --accent-soft: #dcf7e8;
   --canvas: #f3faf6;
   --surface: #ffffff;
   --ink: #0d2a1c;
