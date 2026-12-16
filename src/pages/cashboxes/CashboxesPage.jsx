@@ -1,154 +1,121 @@
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+
 import api from "../../services/api";
 import AddCaisseModal from "../../components/manager/caisses/AddCaisseModal";
+import { BalanceCard, Reveal, fcfa } from "../../components/ui/DashboardKit";
+import { EmptyState, PageHeader, SkeletonCards } from "../../components/ui/Kit";
+import { primaryBtnClass } from "../../components/ui/styles";
+import { companyFromName } from "../../theme/companies";
 
 export default function CashboxesPage() {
+  const [caisses, setCaisses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isCaisseModalOpen, setIsCaisseModalOpen] = useState(false);
 
-    const [caisses, setCaisses] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [isCaisseModalOpen, setIsCaisseModalOpen] = useState(false);
+  async function fetchCaisses() {
+    try {
+      setLoading(true);
 
-    async function fetchCaisses() {
+      const response = await api.get("/caisses");
 
-        try {
+      const data = Array.isArray(response.data) ? response.data : response.data?.data ?? [];
 
-            setLoading(true);
-
-            const response = await api.get("/caisses");
-
-            const data = Array.isArray(response.data)
-                ? response.data
-                : response.data?.data ?? [];
-
-            setCaisses(data);
-
-        } catch (error) {
-
-            console.error(
-                "Erreur récupération des caisses :",
-                error
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-
+      setCaisses(data);
+    } catch (error) {
+      console.error("Erreur récupération des caisses :", error);
+    } finally {
+      setLoading(false);
     }
+  }
 
-    useEffect(() => {
-        fetchCaisses();
-    }, []);
+  useEffect(() => {
+    fetchCaisses();
+  }, []);
 
-    return (
+  const total = caisses.reduce((t, c) => t + Number(c.solde || 0), 0);
+  const aSec = caisses.filter((c) => Number(c.solde || 0) <= 0).length;
 
-        <div className="space-y-6">
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        emoji="🏦"
+        eyebrow="Trésorerie"
+        title="Caisses"
+        description="Toutes les caisses des entreprises, avec leur solde en temps réel. Une caisse paie les demandes des employés de son entreprise."
+        actions={
+          <button type="button" onClick={() => setIsCaisseModalOpen(true)} className={primaryBtnClass}>
+            <Plus size={18} strokeWidth={2.6} />
+            Ajouter une caisse
+          </button>
+        }
+      />
 
-            <div className="flex items-center justify-between">
-
-                <div>
-
-                    <h1 className="text-3xl font-bold">
-                        Caisses
-                    </h1>
-
-                    <p className="text-gray-500 mt-1">
-                        Retrouvez ici toutes les caisses de l'entreprise.
-                    </p>
-
-                </div>
-
-                <button
-                    type="button"
-                    onClick={() => setIsCaisseModalOpen(true)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg transition"
-                >
-                    + Ajouter une caisse
-                </button>
-
-            </div>
-
-            {loading ? (
-
-                <div className="bg-white rounded-xl shadow p-8 text-center text-gray-500">
-                    Chargement des caisses...
-                </div>
-
-            ) : caisses.length === 0 ? (
-
-                <div className="bg-white rounded-xl shadow p-8 text-center">
-
-                    <p className="text-gray-500">
-                        Aucune caisse n'est disponible.
-                    </p>
-
-                    <button
-                        type="button"
-                        onClick={() => setIsCaisseModalOpen(true)}
-                        className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg"
-                    >
-                        + Créer la première caisse
-                    </button>
-
-                </div>
-
-            ) : (
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-
-                    {caisses.map((caisse) => (
-
-                        <div
-                            key={caisse.id}
-                            className="bg-white rounded-xl shadow p-6"
-                        >
-
-                            <h2 className="text-xl font-semibold">
-                                {caisse.nom}
-                            </h2>
-
-                            <p className="text-gray-500 mt-1">
-                                {caisse.entreprise?.nom ||
-                                    "Entreprise non définie"}
-                            </p>
-
-                            <div className="mt-6">
-
-                                <p className="text-sm text-gray-500">
-                                    Solde
-                                </p>
-
-                                <p className="text-2xl font-bold mt-1">
-                                    {Number(
-                                        caisse.solde || 0
-                                    ).toLocaleString("fr-FR")}{" "}
-                                    FCFA
-                                </p>
-
-                            </div>
-
-                        </div>
-
-                    ))}
-
-                </div>
-
+      {!loading && caisses.length > 0 && (
+        <Reveal>
+          <div className="flex flex-wrap gap-3">
+            <span className="card flex items-center gap-2 px-4 py-2.5 text-sm">
+              <span aria-hidden>💰</span>
+              <span className="text-muted">Trésorerie totale</span>
+              <span className="num font-display font-extrabold text-ink">{fcfa(total)} FCFA</span>
+            </span>
+            <span className="card flex items-center gap-2 px-4 py-2.5 text-sm">
+              <span aria-hidden>🗃️</span>
+              <span className="num font-bold text-ink">{caisses.length}</span>
+              <span className="text-muted">{caisses.length > 1 ? "caisses actives" : "caisse active"}</span>
+            </span>
+            {aSec > 0 && (
+              <span className="flex items-center gap-2 rounded-3xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 ring-1 ring-rose-200">
+                🪫 {aSec} {aSec > 1 ? "caisses vides" : "caisse vide"} : pensez à approvisionner
+              </span>
             )}
+          </div>
+        </Reveal>
+      )}
 
-            <AddCaisseModal
-                isOpen={isCaisseModalOpen}
-                onClose={() =>
-                    setIsCaisseModalOpen(false)
-                }
-                onSuccess={async () => {
-                    await fetchCaisses();
-                    setIsCaisseModalOpen(false);
-                }}
-            />
-
+      {loading ? (
+        <SkeletonCards count={3} />
+      ) : caisses.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            emoji="🏦"
+            title="Aucune caisse pour le moment"
+            description="Créez une caisse par entreprise pour commencer à financer les demandes de dépenses."
+            action={
+              <button type="button" onClick={() => setIsCaisseModalOpen(true)} className={primaryBtnClass}>
+                <Plus size={18} strokeWidth={2.6} /> Créer la première caisse
+              </button>
+            }
+          />
         </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {caisses.map((caisse, i) => {
+            const solde = Number(caisse.solde || 0);
+            return (
+              <Reveal key={caisse.id} delay={Math.min(i * 0.07, 0.4)}>
+                <BalanceCard
+                  label={caisse.nom}
+                  value={solde}
+                  companyKey={companyFromName(caisse.entreprise?.nom ?? caisse.nom) ?? undefined}
+                  caption={`🏢 ${caisse.entreprise?.nom || "Entreprise non définie"}`}
+                  ratio={total > 0 ? Math.round((solde / total) * 100) : undefined}
+                  ratioLabel={total > 0 ? "📊 Part de la trésorerie totale" : undefined}
+                />
+              </Reveal>
+            );
+          })}
+        </div>
+      )}
 
-    );
-
+      <AddCaisseModal
+        isOpen={isCaisseModalOpen}
+        onClose={() => setIsCaisseModalOpen(false)}
+        onSuccess={async () => {
+          await fetchCaisses();
+          setIsCaisseModalOpen(false);
+        }}
+      />
+    </div>
+  );
 }

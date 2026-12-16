@@ -1,324 +1,299 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Loader2, Plus, X } from "lucide-react";
+
 import api from "../../../services/api";
+import { CompanyLogo, fcfa } from "../../ui/DashboardKit";
+import { Callout, EmojiBadge, SkeletonRows } from "../../ui/Kit";
+import { Field } from "../../ui/Field";
+import { ghostBtnClass, inputClass, primaryBtnClass } from "../../ui/styles";
+import { companyFromName } from "../../../theme/companies";
 
-export default function AddCaisseModal({
-    isOpen,
-    onClose,
-    onSuccess,
-}) {
-    const [entreprises, setEntreprises] = useState([]);
+const FORM_VIDE = { nom: "", entreprise_id: "", solde: "0" };
 
-    const [form, setForm] = useState({
-        nom: "",
-        entreprise_id: "",
-        solde: "0",
-    });
+export default function AddCaisseModal({ isOpen, onClose, onSuccess }) {
+  const [entreprises, setEntreprises] = useState([]);
+  const [form, setForm] = useState(FORM_VIDE);
 
-    const [loading, setLoading] = useState(false);
-    const [loadingEntreprises, setLoadingEntreprises] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingEntreprises, setLoadingEntreprises] = useState(false);
 
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-    useEffect(() => {
-        if (!isOpen) return;
+  useEffect(() => {
+    if (!isOpen) return;
 
-        fetchEntreprises();
-    }, [isOpen]);
+    fetchEntreprises();
+  }, [isOpen]);
 
-    async function fetchEntreprises() {
-        setLoadingEntreprises(true);
-        setError("");
+  async function fetchEntreprises() {
+    setLoadingEntreprises(true);
+    setError("");
 
-        try {
-            const response = await api.get("/entreprises");
+    try {
+      const response = await api.get("/entreprises");
 
-            console.log("Réponse /entreprises :", response.data);
+      const data = Array.isArray(response.data)
+        ? response.data
+        : (response.data?.data ?? []);
 
-            const data = Array.isArray(response.data)
-                ? response.data
-                : response.data?.data ?? [];
+      setEntreprises(data);
+    } catch (err) {
+      console.error("Erreur chargement entreprises :", err);
 
-            console.log("Entreprises utilisées :", data);
+      setError(
+        err.response?.data?.message || "Impossible de charger les entreprises.",
+      );
+    } finally {
+      setLoadingEntreprises(false);
+    }
+  }
 
-            setEntreprises(data);
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm((previous) => ({ ...previous, [name]: value }));
+  }
 
-        } catch (err) {
-            console.error(
-                "Erreur chargement entreprises :",
-                err
-            );
+  async function handleSubmit(e) {
+    e.preventDefault();
 
-            setError(
-                err.response?.data?.message ||
-                "Impossible de charger les entreprises."
-            );
+    setLoading(true);
+    setError("");
+    setSuccess("");
 
-        } finally {
-            setLoadingEntreprises(false);
+    try {
+      await api.post("/caisses", {
+        nom: form.nom,
+        entreprise_id: form.entreprise_id,
+        solde: Number(form.solde),
+      });
+
+      setSuccess("La caisse a été créée avec succès.");
+      setForm(FORM_VIDE);
+
+      if (onSuccess) {
+        await onSuccess();
+      }
+    } catch (err) {
+      console.error("Erreur création caisse :", err);
+
+      if (err.response?.status === 422) {
+        const errors = err.response.data?.errors;
+
+        if (errors) {
+          const firstError = Object.values(errors).flat()[0];
+          setError(firstError || "Les informations saisies sont invalides.");
+        } else {
+          setError(
+            err.response.data?.message ||
+              "Les informations saisies sont invalides.",
+          );
         }
+      } else {
+        setError(
+          err.response?.data?.message || "Impossible de créer la caisse.",
+        );
+      }
+    } finally {
+      setLoading(false);
     }
+  }
 
-    function handleChange(e) {
-        const { name, value } = e.target;
+  function handleClose() {
+    setError("");
+    setSuccess("");
+    setForm(FORM_VIDE);
+    onClose();
+  }
 
-        setForm((previous) => ({
-            ...previous,
-            [name]: value,
-        }));
-    }
+  if (!isOpen) {
+    return null;
+  }
 
-    async function handleSubmit(e) {
-        e.preventDefault();
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-caisse-title"
+      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-md"
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 26, scale: 0.94 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 320, damping: 28 }}
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] bg-surface text-ink shadow-[0_40px_80px_-30px_rgba(10,20,40,0.55)]"
+      >
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1.5 animate-gradient bg-linear-to-r from-brand via-accent to-brand bg-[length:200%_100%]"
+        />
 
-        setLoading(true);
-        setError("");
-        setSuccess("");
-
-        try {
-            await api.post("/caisses", {
-                nom: form.nom,
-                entreprise_id: form.entreprise_id,
-                solde: Number(form.solde),
-            });
-
-            setSuccess(
-                "La caisse a été créée avec succès."
-            );
-
-            setForm({
-                nom: "",
-                entreprise_id: "",
-                solde: "0",
-            });
-
-            if (onSuccess) {
-                await onSuccess();
-            }
-
-        } catch (err) {
-            console.error(
-                "Erreur création caisse :",
-                err
-            );
-
-            if (err.response?.status === 422) {
-                const errors =
-                    err.response.data?.errors;
-
-                if (errors) {
-                    const firstError =
-                        Object.values(errors)
-                            .flat()[0];
-
-                    setError(
-                        firstError ||
-                        "Les informations saisies sont invalides."
-                    );
-                } else {
-                    setError(
-                        err.response.data?.message ||
-                        "Les informations saisies sont invalides."
-                    );
-                }
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                    "Impossible de créer la caisse."
-                );
-            }
-
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    function handleClose() {
-        setError("");
-        setSuccess("");
-
-        setForm({
-            nom: "",
-            entreprise_id: "",
-            solde: "0",
-        });
-
-        onClose();
-    }
-
-    if (!isOpen) {
-        return null;
-    }
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-
-                {/* HEADER */}
-
-                <div className="flex items-center justify-between mb-6">
-
-                    <div>
-                        <h2 className="text-xl font-semibold">
-                            Ajouter une caisse
-                        </h2>
-
-                        <p className="text-sm text-gray-500 mt-1">
-                            Créez une nouvelle caisse pour une entreprise.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={handleClose}
-                        className="text-gray-400 hover:text-gray-700 text-xl"
-                    >
-                        ×
-                    </button>
-
-                </div>
-
-                {/* ERREUR */}
-
-                {error && (
-                    <div className="mb-4 p-3 rounded-lg bg-red-100 text-red-700">
-                        {error}
-                    </div>
-                )}
-
-                {/* SUCCÈS */}
-
-                {success && (
-                    <div className="mb-4 p-3 rounded-lg bg-green-100 text-green-700">
-                        {success}
-                    </div>
-                )}
-
-                {loadingEntreprises ? (
-
-                    <div className="py-10 text-center text-gray-500">
-                        Chargement des entreprises...
-                    </div>
-
-                ) : (
-
-                    <form
-                        onSubmit={handleSubmit}
-                        className="space-y-4"
-                    >
-
-                        {/* NOM */}
-
-                        <div>
-
-                            <label className="block text-sm font-medium mb-1">
-                                Nom de la caisse
-                            </label>
-
-                            <input
-                                type="text"
-                                name="nom"
-                                value={form.nom}
-                                onChange={handleChange}
-                                required
-                                className="w-full border rounded-lg p-3"
-                                placeholder="Ex : Caisse principale"
-                            />
-
-                        </div>
-
-                        {/* ENTREPRISE */}
-
-                        <div>
-
-                            <label className="block text-sm font-medium mb-1">
-                                Entreprise
-                            </label>
-
-                            <select
-                                name="entreprise_id"
-                                value={form.entreprise_id}
-                                onChange={handleChange}
-                                required
-                                className="w-full border rounded-lg p-3 bg-white"
-                            >
-
-                                <option value="">
-                                    Sélectionner une entreprise
-                                </option>
-
-                                {entreprises.map((entreprise) => (
-                                    <option
-                                        key={entreprise.id}
-                                        value={entreprise.id}
-                                    >
-                                        {entreprise.nom}
-                                    </option>
-                                ))}
-
-                            </select>
-
-                        </div>
-
-                        {/* SOLDE INITIAL */}
-
-                        <div>
-
-                            <label className="block text-sm font-medium mb-1">
-                                Solde initial
-                            </label>
-
-                            <input
-                                type="number"
-                                name="solde"
-                                value={form.solde}
-                                onChange={handleChange}
-                                min="0"
-                                step="0.01"
-                                className="w-full border rounded-lg p-3"
-                            />
-
-                            <p className="text-xs text-gray-500 mt-1">
-                                Vous pouvez laisser 0 si la caisse
-                                sera approvisionnée plus tard.
-                            </p>
-
-                        </div>
-
-                        {/* BOUTONS */}
-
-                        <div className="flex justify-end gap-3 pt-4">
-
-                            <button
-                                type="button"
-                                onClick={handleClose}
-                                className="px-4 py-2 border rounded-lg hover:bg-gray-50"
-                            >
-                                Annuler
-                            </button>
-
-                            <button
-                                type="submit"
-                                disabled={
-                                    loading ||
-                                    loadingEntreprises
-                                }
-                                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
-                            >
-                                {loading
-                                    ? "Création..."
-                                    : "Créer la caisse"}
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                )}
-
+        {/* HEADER */}
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-7">
+          <div className="flex items-start gap-4">
+            <EmojiBadge emoji="🏦" size="md" />
+            <div>
+              <h2 id="add-caisse-title" className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+                Ajouter une caisse
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Une caisse finance les demandes des employés de son entreprise.
+              </p>
             </div>
+          </div>
 
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Fermer"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:rotate-90 hover:bg-brand-soft hover:text-ink"
+          >
+            <X size={20} />
+          </button>
         </div>
-    );
+
+        <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+          {error && <Callout tone="danger" className="mb-5">{error}</Callout>}
+
+          {success && (
+            <Callout tone="success" emoji="🎉" className="mb-5">
+              {success}
+            </Callout>
+          )}
+
+          {loadingEntreprises ? (
+            <SkeletonRows rows={3} label="Chargement des entreprises…" />
+          ) : (
+            <form id="form-add-caisse" onSubmit={handleSubmit} className="space-y-5">
+              <Field
+                label="Nom de la caisse"
+                emoji="🏷️"
+                htmlFor="caisse-nom"
+                required
+                hint="Un nom court et clair, visible par les gestionnaires (ex. « Caisse principale GreenPay »)."
+              >
+                <input
+                  id="caisse-nom"
+                  type="text"
+                  name="nom"
+                  value={form.nom}
+                  onChange={handleChange}
+                  required
+                  className={inputClass}
+                  placeholder="Ex : Caisse principale"
+                />
+              </Field>
+
+              <Field
+                label="Entreprise propriétaire"
+                emoji="🏢"
+                required
+                hint="La caisse paiera uniquement les demandes des employés de cette entreprise."
+              >
+                {/* Select natif conservé (requis + valeur envoyée à l'API) */}
+                <select
+                  name="entreprise_id"
+                  value={form.entreprise_id}
+                  onChange={handleChange}
+                  required
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                >
+                  <option value="">Sélectionner une entreprise</option>
+                  {entreprises.map((entreprise) => (
+                    <option key={entreprise.id} value={entreprise.id}>
+                      {entreprise.nom}
+                    </option>
+                  ))}
+                </select>
+                <div role="radiogroup" aria-label="Entreprise" className="grid gap-3 sm:grid-cols-2">
+                  {entreprises.map((entreprise) => {
+                    const key = companyFromName(entreprise.nom);
+                    const selected = String(form.entreprise_id) === String(entreprise.id);
+                    return (
+                      <button
+                        key={entreprise.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        data-company={key ?? undefined}
+                        onClick={() => setForm((prev) => ({ ...prev, entreprise_id: String(entreprise.id) }))}
+                        className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${
+                          selected
+                            ? "border-brand bg-brand-soft shadow-[0_12px_24px_-16px_var(--glow)]"
+                            : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/40"
+                        }`}
+                      >
+                        {key ? (
+                          <CompanyLogo companyKey={key} size={36} />
+                        ) : (
+                          <span aria-hidden className="text-xl">🏢</span>
+                        )}
+                        <span className="font-semibold text-ink">{entreprise.nom}</span>
+                        {selected && <span className="ml-auto text-brand">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+
+              <Field
+                label="Solde initial"
+                emoji="💵"
+                htmlFor="caisse-solde"
+                optional
+                hint="L'argent déjà présent dans la caisse. Laissez 0 si elle sera approvisionnée plus tard."
+              >
+                <div className="relative">
+                  <input
+                    id="caisse-solde"
+                    type="number"
+                    name="solde"
+                    value={form.solde}
+                    onChange={handleChange}
+                    min="0"
+                    step="0.01"
+                    className={`${inputClass} num pr-20`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-deep">
+                    FCFA
+                  </span>
+                </div>
+                {Number(form.solde) > 0 && (
+                  <p className="mt-2 text-sm font-medium text-emerald-700">
+                    💰 La caisse démarrera avec {fcfa(form.solde)} FCFA.
+                  </p>
+                )}
+              </Field>
+            </form>
+          )}
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 border-t border-line bg-canvas/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+          <button type="button" onClick={handleClose} className={ghostBtnClass}>
+            Annuler
+          </button>
+
+          <button
+            type="submit"
+            form="form-add-caisse"
+            disabled={loading || loadingEntreprises}
+            className={primaryBtnClass}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={17} className="animate-spin" /> Création…
+              </>
+            ) : (
+              <>
+                <Plus size={17} strokeWidth={2.6} /> Créer la caisse
+              </>
+            )}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
 }

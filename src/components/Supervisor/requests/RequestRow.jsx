@@ -1,79 +1,36 @@
-import { Chip } from "@heroui/react";
+import { motion, useReducedMotion } from "framer-motion";
 
-export default function RequestRow({ demande }) {
+import { Amount, Avatar, CompanyChip, StatusPill } from "../../ui/Kit";
+import { formatDate } from "../../ui/meta";
 
-    function getColor() {
+export default function RequestRow({ demande, index = 0 }) {
+  const reduce = useReducedMotion();
 
-        switch (demande.statut) {
-
-            case "en_attente":
-                return "warning";
-
-            case "validee":
-                return "success";
-
-            case "rejetee":
-                return "danger";
-
-            case "justifiee":
-                return "primary";
-
-            default:
-                return "default";
-        }
-
-    }
-
-    return (
-
-        <div className="flex justify-between items-center px-6 py-5 hover:bg-gray-50 transition">
-
-            <div className="space-y-1">
-
-                <div className="flex items-center gap-2">
-
-                    <p className="font-semibold">
-                        {demande.motif}
-                    </p>
-
-                    <Chip
-                        size="sm"
-                        variant="flat"
-                    >
-                        {demande.entreprise.nom}
-                    </Chip>
-
-                </div>
-
-                <p className="text-sm text-gray-500">
-
-                    {demande.user.name}
-
-                </p>
-
-            </div>
-
-            <div className="flex items-center gap-6">
-
-                <Chip
-                    color={getColor()}
-                    variant="flat"
-                >
-                    {demande.statut}
-                </Chip>
-
-                <p className="font-bold">
-
-                    {Number(
-                        demande.montant_estime
-                    ).toLocaleString("fr-FR")} FCFA
-
-                </p>
-
-            </div>
-
+  return (
+    <motion.li
+      initial={reduce ? false : { opacity: 0, x: -10 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: Math.min(index * 0.05, 0.3) }}
+      className="flex flex-col gap-3 px-5 py-4 transition hover:bg-brand-soft/40 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+    >
+      <div className="flex min-w-0 items-center gap-3.5">
+        <Avatar name={demande.user?.name} size={40} />
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-ink">{demande.motif}</p>
+            <CompanyChip nom={demande.entreprise?.nom} size={18} />
+          </div>
+          <p className="text-sm text-muted">
+            {demande.user?.name}
+            {demande.created_at && <> · {formatDate(demande.created_at)}</>}
+          </p>
         </div>
+      </div>
 
-    );
-
+      <div className="flex items-center gap-4 sm:gap-6">
+        <StatusPill statut={demande.statut} size="sm" />
+        <Amount value={demande.montant_estime} className="font-display text-lg font-extrabold text-ink" />
+      </div>
+    </motion.li>
+  );
 }

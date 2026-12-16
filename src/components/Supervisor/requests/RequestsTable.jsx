@@ -1,42 +1,34 @@
 import RequestRow from "./RequestRow";
+import { EmptyState, Panel } from "../../ui/Kit";
 
-export default function RequestsTable({ demandes }) {
-    return (
-        <div className="bg-white rounded-xl shadow overflow-hidden">
-
-            <div className="px-6 py-4 border-b">
-                <h2 className="text-lg font-semibold">
-                    Toutes les demandes
-                </h2>
-
-                <p className="text-sm text-gray-500">
-                    {demandes.length} demande{demandes.length > 1 ? "s" : ""}
-                </p>
-            </div>
-
-            {demandes.length === 0 ? (
-
-                <div className="p-8 text-center text-gray-500">
-                    Aucune demande trouvée.
-                </div>
-
-            ) : (
-
-                <div className="divide-y">
-
-                    {demandes.map((demande) => (
-
-                        <RequestRow
-                            key={demande.id}
-                            demande={demande}
-                        />
-
-                    ))}
-
-                </div>
-
-            )}
-
-        </div>
-    );
+export default function RequestsTable({
+  demandes,
+  emoji = "📋",
+  title = "Dernières demandes",
+  description = "Les 5 demandes les plus récentes correspondant à vos filtres.",
+}) {
+  return (
+    <Panel
+      emoji={emoji}
+      title={title}
+      description={description}
+      count={demandes.length}
+      bodyClassName="p-0"
+    >
+      {demandes.length === 0 ? (
+        <EmptyState
+          compact
+          emoji="🔍"
+          title="Aucune demande trouvée"
+          description="Essayez d'élargir les filtres (entreprise, employé) pour voir plus de résultats."
+        />
+      ) : (
+        <ul className="divide-y divide-line">
+          {demandes.map((demande, i) => (
+            <RequestRow key={demande.id} demande={demande} index={i} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
 }

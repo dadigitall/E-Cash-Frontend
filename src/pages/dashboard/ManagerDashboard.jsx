@@ -1,23 +1,40 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
+import { UserPlus, Wallet } from "lucide-react";
 
-import DashboardHeader from "../../components/manager/dashboard/DashboardHeader";
 import StatsCards from "../../components/manager/StatsCards";
 import AlertSoldeInsuffisant from "../../components/manager/AlertSoldeInsuffisant";
 import PendingRequests from "../../components/manager/requests/PendingRequests";
 import HistorySection from "../../components/manager/history/HistorySection";
 import QuickActions from "../../components/manager/actions/QuickActions";
 import PendingProofs from "../../components/manager/proofs/PendingProofs";
+import ProofViewerModal from "../../components/manager/proofs/ProofViewerModal";
 import BorrowModal from "../../components/manager/loans/BorrowModal";
 import AddRequesterModal from "../../components/users/AddRequesterModal";
 import ChooseCaisseModal from "../../components/manager/requests/ChooseCaisseModal";
 import SupplyCaisseModal from "../../components/manager/caisses/SupplyCaisseModal";
-import ValidateWithoutProofModal from "../../components/manager/requests/ValidateWithoutProofModal";
+import MoneyFlow from "../../components/ui/MoneyFlow";
+import { Pagination, Reveal } from "../../components/ui/DashboardKit";
+import { useForceNeutralTheme } from "../../theme/CompanyThemeProvider";
+import { useAuth } from "../../context/AuthContext";
+import { PageHeader } from "../../components/ui/Kit";
+import { toast } from "../../components/ui/toast";
+import { accentBtnClass, primaryBtnClass } from "../../components/ui/styles";
+import { dateDuJour, salutation } from "../../components/ui/meta";
+import { normaliser } from "../../theme/companies";
 import api from "../../services/api";
 
-export default function ManagerDashboard() {
-  const location = useLocation();
+const NOMS_CAISSES_BASE = ["greenpay", "da digit all"];
 
+export default function ManagerDashboard() {
+  // Le manager voit les deux entreprises : thème neutre
+  useForceNeutralTheme();
+
+  const { auth } = useAuth();
+  const user = auth?.user;
+
+  const location = useLocation();
   const isHistorique = location.pathname === "/dashboard/historique";
 
   const [caisses, setCaisses] = useState([]);
@@ -39,6 +56,12 @@ export default function ManagerDashboard() {
   const [isSupplyModalOpen, setIsSupplyModalOpen] = useState(false);
   const [selectedDemande, setSelectedDemande] = useState(null);
 
+  // Preuve affichée dans la fenêtre
+  const [selectedProof, setSelectedProof] = useState(null);
+
+  // Animation des billets : { id, direction: "in" | "out", amount, label }
+  const [moneyFlow, setMoneyFlow] = useState(null);
+
   // =====================================================
   // CHARGEMENT DES DONNÉES
   // =====================================================
@@ -51,57 +74,30 @@ export default function ManagerDashboard() {
     }
   }, [isHistorique]);
 
-  // =====================================================
-  // DASHBOARD PRINCIPAL
-  // =====================================================
+  const toList = (data) => (Array.isArray(data) ? data : (data?.data ?? []));
 
   async function fetchDashboard() {
-    console.log("fetchDashboard appelé");
+    // allSettled : une route qui échoue ne bloque plus les deux autres
+    const [caissesRes, demandesRes, preuvesRes] = await Promise.allSettled([
+      api.get("/caisses"),
+      api.get("/demandes/en-attente"),
+      api.get("/preuves/en-attente"),
+    ]);
 
-    try {
-      const [caissesRes, demandesRes, preuvesRes] = await Promise.all([
-        api.get("/caisses"),
-        api.get("/demandes/en-attente"),
-        api.get("/preuves/en-attente"),
-      ]);
+    const lire = (res, route) => {
+      if (res.status === "fulfilled") return toList(res.value.data);
 
-      console.log("Réponse demandes :", demandesRes.data);
-      console.log("Demandes est un tableau ?", Array.isArray(demandesRes.data));
-
-      setCaisses(
-        Array.isArray(caissesRes.data)
-          ? caissesRes.data
-          : (caissesRes.data.data ?? []),
+      console.error(
+        `Erreur ${route} :`,
+        res.reason?.response?.status,
+        res.reason?.response?.data ?? res.reason,
       );
-      console.log(
-        "Noms des caisses reçues :",
-        caissesRes.data.map((c) => `"${c.nom}"`),
-      );
+      return [];
+    };
 
-      setDemandes(
-        Array.isArray(demandesRes.data)
-          ? demandesRes.data
-          : (demandesRes.data.data ?? []),
-      );
-
-      setPreuves(
-        Array.isArray(preuvesRes.data)
-          ? preuvesRes.data
-          : (preuvesRes.data.data ?? []),
-      );
-    } catch (error) {
-      console.error("Erreur API :", error);
-    }
-  }
-
-  const NOMS_CAISSES_BASE = ["greenpay", "da digit all"];
-
-  function normaliser(texte) {
-    return (texte || "")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "") // retire les accents
-      .trim();
+    setCaisses(lire(caissesRes, "/caisses"));
+    setDemandes(lire(demandesRes, "/demandes/en-attente"));
+    setPreuves(lire(preuvesRes, "/preuves/en-attente"));
   }
 
   const caissesDashboard = caisses.filter((caisse) =>
@@ -118,21 +114,12 @@ export default function ManagerDashboard() {
     try {
       const response = await api.get(`/demandes/historique?page=${page}`);
 
-      console.log("Historique pagination :", response.data);
-
-      setHistorique(
-        Array.isArray(response.data)
-          ? response.data
-          : (response.data.data ?? []),
-      );
+      setHistorique(toList(response.data));
 
       setHistoriquePagination({
         current_page: response.data.current_page ?? 1,
-
         last_page: response.data.last_page ?? 1,
-
         per_page: response.data.per_page ?? 10,
-
         total: response.data.total ?? 0,
       });
 
@@ -153,11 +140,13 @@ export default function ManagerDashboard() {
       });
 
       await fetchDashboard();
+      toast.success("Demande validée sans justificatif", "Votre commentaire a été enregistré.");
     } catch (error) {
       console.error(error);
       console.error(error.response?.data);
 
-      alert(
+      toast.error(
+        "Validation impossible",
         error.response?.data?.message ||
           "Impossible de valider cette demande sans preuve.",
       );
@@ -174,6 +163,14 @@ export default function ManagerDashboard() {
   }
 
   async function handleConfirmAccept(id, caisseId) {
+    // Montant gardé avant que selectedDemande soit remis à null
+    const montant = Number(
+      selectedDemande?.montant ??
+        selectedDemande?.montant_estime ??
+        demandes.find((d) => d.id === id)?.montant_estime ??
+        0,
+    );
+
     try {
       await api.post(`/demandes/${id}/accepter`, { caisse_id: caisseId });
 
@@ -181,15 +178,24 @@ export default function ManagerDashboard() {
 
       setIsCaisseChoiceModalOpen(false);
       setSelectedDemande(null);
+
+      // Billets qui sortent de la caisse
+      setMoneyFlow({
+        id: Date.now(),
+        direction: "out",
+        amount: montant,
+        label: "Demande acceptée",
+      });
     } catch (error) {
       if (error.response?.status === 422) {
-        alert(
+        toast.error(
+          "Solde insuffisant",
           error.response.data?.message ||
             "Solde insuffisant pour cette opération.",
         );
       } else {
         console.error("Erreur :", error);
-        alert("Une erreur est survenue.");
+        toast.error("Une erreur est survenue", "La demande n'a pas pu être acceptée.");
       }
 
       throw error; // pour que le loading de la modal s'arrête proprement
@@ -201,8 +207,10 @@ export default function ManagerDashboard() {
       await api.post(`/demandes/${id}/rejeter`);
 
       await fetchDashboard();
+      toast.info("Demande refusée", "L'employé sera informé de votre décision.");
     } catch (error) {
       console.error(error);
+      toast.error("Refus impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -215,8 +223,10 @@ export default function ManagerDashboard() {
       await api.post(`/preuves/${id}/valider`);
 
       await fetchDashboard();
+      toast.success("Justificatif validé", "La dépense est clôturée.");
     } catch (error) {
       console.error(error);
+      toast.error("Validation impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -225,8 +235,10 @@ export default function ManagerDashboard() {
       await api.post(`/preuves/${id}/rejeter`);
 
       await fetchDashboard();
+      toast.info("Justificatif rejeté", "L'employé devra en déposer un nouveau.");
     } catch (error) {
       console.error(error);
+      toast.error("Rejet impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -240,15 +252,18 @@ export default function ManagerDashboard() {
 
       await fetchDashboard();
 
-      alert("Emprunt enregistré avec succès.");
+      toast.success("Emprunt enregistré", "Les fonds ont été transférés entre les caisses.");
     } catch (error) {
       console.error("Erreur emprunt :", error);
-
       console.error(error.response?.data);
 
       throw error;
     }
   }
+
+  // =====================================================
+  // APPROVISIONNEMENT
+  // =====================================================
 
   async function handleSupply(caisseId, donneesApprovisionnement) {
     try {
@@ -259,7 +274,20 @@ export default function ManagerDashboard() {
 
       await fetchDashboard();
       setIsSupplyModalOpen(false);
-      alert("Caisse approvisionnée avec succès.");
+
+      // Billets qui entrent dans la caisse (pas d'alert : elle bloquerait l'animation).
+      // Adaptez "montant" au nom exact du champ envoyé par SupplyCaisseModal.
+      setMoneyFlow({
+        id: Date.now(),
+        direction: "in",
+        amount: Number(
+          donneesApprovisionnement?.montant ??
+            donneesApprovisionnement?.amount ??
+            0,
+        ),
+        label: "Caisse approvisionnée",
+      });
+      toast.success("Caisse approvisionnée", "Le nouveau solde est déjà à jour.");
     } catch (error) {
       console.error("Erreur approvisionnement :", error);
       console.error(error.response?.data);
@@ -271,70 +299,62 @@ export default function ManagerDashboard() {
   // AFFICHAGE
   // =====================================================
 
-  return (
-    <div className="space-y-6">
-      <DashboardHeader />
+  const salut = salutation();
+  const prenom = (user?.name ?? "").trim().split(/\s+/)[0];
 
+  // Raccourcis « à faire » : défilent jusqu'à la section concernée
+  const aFaire = [
+    {
+      id: "demandes-a-traiter",
+      emoji: "⏳",
+      valeur: demandes.length,
+      libelle: demandes.length > 1 ? "demandes à traiter" : "demande à traiter",
+      urgent: demandes.length > 0,
+    },
+    {
+      id: "preuves-a-verifier",
+      emoji: "🧾",
+      valeur: preuves.length,
+      libelle: preuves.length > 1 ? "justificatifs à vérifier" : "justificatif à vérifier",
+      urgent: preuves.length > 0,
+    },
+    {
+      id: "soldes-caisses",
+      emoji: "💰",
+      valeur: caisses.length,
+      libelle: caisses.length > 1 ? "caisses suivies" : "caisse suivie",
+      urgent: false,
+    },
+  ];
+
+  const allerA = (id) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  return (
+    <div className="space-y-8">
       {isHistorique ? (
         // ==========================================
         // PAGE HISTORIQUE
         // ==========================================
 
         <section className="space-y-6">
-          <div>
-            <h1 className="text-2xl font-semibold">Historique des demandes</h1>
+          <PageHeader
+            emoji="🗂️"
+            eyebrow="Espace gestionnaire"
+            title="Historique des demandes"
+            description="Toutes les demandes déjà traitées par l'équipe, des plus récentes aux plus anciennes."
+          />
 
-            <p className="text-gray-500 mt-1">
-              Consultez les demandes précédemment effectuées par les employés.
-            </p>
-          </div>
+          <Reveal delay={0.08}>
+            <HistorySection demandes={historique} />
+          </Reveal>
 
-          <HistorySection demandes={historique} />
-
-          {historiquePagination.last_page > 1 && (
-            <div className="flex items-center justify-center gap-2 pt-4">
-              <button
-                onClick={() => fetchHistorique(historiquePage - 1)}
-                disabled={historiquePage === 1}
-                className="px-4 py-2 border rounded-lg
-                                        disabled:opacity-40
-                                        disabled:cursor-not-allowed
-                                        hover:bg-gray-50"
-              >
-                Précédent
-              </button>
-
-              {Array.from(
-                {
-                  length: historiquePagination.last_page,
-                },
-                (_, index) => index + 1,
-              ).map((page) => (
-                <button
-                  key={page}
-                  onClick={() => fetchHistorique(page)}
-                  className={`px-4 py-2 rounded-lg ${
-                    historiquePage === page
-                      ? "bg-blue-600 text-white"
-                      : "border hover:bg-gray-100"
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
-
-              <button
-                onClick={() => fetchHistorique(historiquePage + 1)}
-                disabled={historiquePage === historiquePagination.last_page}
-                className="px-4 py-2 border rounded-lg
-                                        disabled:opacity-40
-                                        disabled:cursor-not-allowed
-                                        hover:bg-gray-50"
-              >
-                Suivant
-              </button>
-            </div>
-          )}
+          <Pagination
+            current={historiquePage}
+            last={historiquePagination.last_page}
+            total={historiquePagination.total}
+            onChange={fetchHistorique}
+          />
         </section>
       ) : (
         // ==========================================
@@ -342,40 +362,112 @@ export default function ManagerDashboard() {
         // ==========================================
 
         <>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setIsRequesterModalOpen(true)}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
-            >
-              + Ajouter un utilisateur
-            </button>
+          <PageHeader
+            emoji="🧮"
+            eyebrow={`Espace gestionnaire · ${dateDuJour()}`}
+            title={prenom ? `${salut.texte}, ${prenom} ${salut.emoji}` : "Tableau de bord"}
+            description="Validez les demandes, vérifiez les justificatifs et gardez les caisses bien remplies."
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsSupplyModalOpen(true)}
+                  className={accentBtnClass}
+                >
+                  <Wallet size={18} />
+                  Approvisionner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRequesterModalOpen(true)}
+                  className={primaryBtnClass}
+                >
+                  <UserPlus size={18} />
+                  Ajouter un utilisateur
+                </button>
+              </>
+            }
+          />
+
+          {/* ---------- À faire aujourd'hui ---------- */}
+          <Reveal delay={0.05}>
+            <nav aria-label="À faire aujourd'hui" className="grid gap-3 sm:grid-cols-3">
+              {aFaire.map((t, i) => (
+                <motion.button
+                  key={t.id}
+                  type="button"
+                  onClick={() => allerA(t.id)}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 + i * 0.07 }}
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={`group flex items-center gap-4 rounded-3xl p-4 text-left transition ${
+                    t.urgent
+                      ? "bg-linear-to-br from-accent-soft to-surface ring-2 ring-accent/40"
+                      : "card"
+                  }`}
+                >
+                  <span className="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-2xl shadow-sm ring-1 ring-line">
+                    {t.urgent && (
+                      <span className="absolute -right-1 -top-1 size-3 rounded-full bg-rose-500 ring-2 ring-surface">
+                        <span className="absolute inset-0 animate-ping rounded-full bg-rose-400" />
+                      </span>
+                    )}
+                    <span aria-hidden className="transition-transform group-hover:scale-125">
+                      {t.emoji}
+                    </span>
+                  </span>
+                  <span>
+                    <span className="num block font-display text-3xl font-extrabold leading-none text-ink">
+                      {t.valeur}
+                    </span>
+                    <span className="text-sm font-medium text-muted">{t.libelle}</span>
+                  </span>
+                  <span aria-hidden className="ml-auto text-muted transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </motion.button>
+              ))}
+            </nav>
+          </Reveal>
+
+          <div id="soldes-caisses" className="scroll-mt-28">
+            <StatsCards caisses={caissesDashboard} totalCaisses={caisses.length} />
           </div>
 
-          <StatsCards
-            caisses={caissesDashboard}
-            totalCaisses={caisses.length}
-          />
+          <Reveal delay={0.1}>
+            <AlertSoldeInsuffisant />
+          </Reveal>
 
-          <AlertSoldeInsuffisant />
+          <Reveal delay={0.15}>
+            <div id="demandes-a-traiter" className="scroll-mt-28">
+              <PendingRequests
+                demandes={demandes}
+                onAccept={handleAccept}
+                onValidateWithoutProof={handleValidateWithoutProof}
+                onReject={handleReject}
+              />
+            </div>
+          </Reveal>
 
-          <PendingRequests
-            demandes={demandes}
-            onAccept={handleAccept}
-            onValidateWithoutProof={handleValidateWithoutProof}
-            onReject={handleReject}
-          />
+          <Reveal delay={0.2}>
+            <div id="preuves-a-verifier" className="scroll-mt-28">
+              <PendingProofs
+                preuves={preuves}
+                onValidate={handleValidateProof}
+                onReject={handleRejectProof}
+                onView={setSelectedProof}
+              />
+            </div>
+          </Reveal>
 
-          <PendingProofs
-            preuves={preuves}
-            onValidate={handleValidateProof}
-            onReject={handleRejectProof}
-          />
-
-          <QuickActions
-            onBorrow={() => setIsBorrowModalOpen(true)}
-            onSupply={() => setIsSupplyModalOpen(true)}
-          />
+          <Reveal delay={0.25}>
+            <QuickActions
+              onBorrow={() => setIsBorrowModalOpen(true)}
+              onSupply={() => setIsSupplyModalOpen(true)}
+            />
+          </Reveal>
 
           <SupplyCaisseModal
             isOpen={isSupplyModalOpen}
@@ -396,17 +488,6 @@ export default function ManagerDashboard() {
             onClose={() => setIsRequesterModalOpen(false)}
           />
 
-          {/* <AddCaisseModal
-                        isOpen={isCaisseModalOpen}
-                        onClose={() =>
-                            setIsCaisseModalOpen(false)
-                        }
-                        onSuccess={async () => {
-                            await fetchDashboard();
-                            setIsCaisseModalOpen(false);
-                        }}
-                    /> */}
-
           <ChooseCaisseModal
             isOpen={isCaisseChoiceModalOpen}
             onClose={() => {
@@ -417,8 +498,17 @@ export default function ManagerDashboard() {
             caisses={caisses}
             onConfirm={handleConfirmAccept}
           />
+
+          <ProofViewerModal
+            preuve={selectedProof}
+            onClose={() => setSelectedProof(null)}
+            onValidate={handleValidateProof}
+            onReject={handleRejectProof}
+          />
         </>
       )}
+
+      <MoneyFlow event={moneyFlow} onDone={() => setMoneyFlow(null)} />
     </div>
   );
 }

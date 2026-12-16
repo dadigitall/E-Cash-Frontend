@@ -1,159 +1,127 @@
 import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { CalendarDays, Check, ShieldCheck, X } from "lucide-react";
+
 import ValidateWithoutProofModal from "./ValidateWithoutProofModal";
+import { Amount, Avatar, CompanyChip, EmptyState, Panel, StatusPill } from "../../ui/Kit";
+import { formatDate } from "../../ui/meta";
+import { dangerGhostBtnClass, successBtnClass } from "../../ui/styles";
 
-export default function PendingRequests({
-    demandes,
-    onAccept,
-    onValidateWithoutProof,
-    onReject,
-}) {
+export default function PendingRequests({ demandes, onAccept, onValidateWithoutProof, onReject }) {
+  const [isValidateModalOpen, setIsValidateModalOpen] = useState(false);
+  const [selectedDemande, setSelectedDemande] = useState(null);
+  const reduce = useReducedMotion();
 
-    const [isValidateModalOpen, setIsValidateModalOpen] = useState(false);
-    const [selectedDemande, setSelectedDemande] = useState(null);
+  function openValidateModal(demande) {
+    setSelectedDemande(demande);
+    setIsValidateModalOpen(true);
+  }
 
-    function openValidateModal(demande) {
-        setSelectedDemande(demande);
-        setIsValidateModalOpen(true);
-    }
+  async function handleConfirmValidate(id, commentaire) {
+    await onValidateWithoutProof(id, commentaire);
+    setIsValidateModalOpen(false);
+    setSelectedDemande(null);
+  }
 
-    async function handleConfirmValidate(id, commentaire) {
-        await onValidateWithoutProof(id, commentaire);
-        setIsValidateModalOpen(false);
-        setSelectedDemande(null);
-    }
+  return (
+    <Panel
+      emoji="⏳"
+      title="Demandes à traiter"
+      description="Acceptez une demande pour débloquer les fonds, ou refusez-la si elle n'est pas justifiée."
+      count={demandes.length}
+    >
+      {demandes.length === 0 ? (
+        <EmptyState
+          compact
+          emoji="🏖️"
+          title="Tout est à jour"
+          description="Aucune demande n'attend votre décision. Les nouvelles demandes des employés apparaîtront ici."
+        />
+      ) : (
+        <ul className="space-y-3">
+          {demandes.map((demande, i) => (
+            <motion.li
+              key={demande.id}
+              initial={reduce ? false : { opacity: 0, x: -14 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: Math.min(i * 0.05, 0.3) }}
+              className="group relative flex flex-col gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:border-brand/30 hover:shadow-[0_18px_36px_-26px_var(--glow)] sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div className="flex min-w-0 items-start gap-4">
+                <Avatar name={demande.user?.name} size={46} />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-bold text-ink">{demande.user?.name ?? "Employé"}</h3>
+                    <CompanyChip nom={demande.entreprise?.nom} size={18} />
+                    {demande.statut !== "en_attente" && <StatusPill statut={demande.statut} size="sm" />}
+                  </div>
 
-    return (
+                  <p className="mt-1.5 break-words text-[15px] text-ink/85">
+                    <span aria-hidden>🎯</span> {demande.motif}
+                  </p>
 
-        <div>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+                    <CalendarDays size={13} />
+                    {formatDate(demande.created_at, { day: "numeric", month: "long", year: "numeric" })}
+                  </p>
 
-            <h2 className="text-xl font-semibold">
-                Demandes à traiter
-            </h2>
-
-            <p className="text-gray-500 mb-5">
-                Acceptez ou validez les demandes de dépenses.
-            </p>
-
-            {demandes.length === 0 ? (
-
-                <p className="text-gray-500">
-                    Aucune demande en attente.
-                </p>
-
-            ) : (
-
-                <div className="space-y-4">
-
-                    {demandes.map((demande) => (
-
-                        <div
-                            key={demande.id}
-                            className="border rounded-xl p-5 flex justify-between items-center"
-                        >
-
-                            <div>
-
-                                <div className="flex items-center gap-2">
-
-                                    <h3 className="font-semibold">
-                                        {demande.user.name}
-                                    </h3>
-
-                                    <span className="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded">
-                                        {demande.entreprise.nom}
-                                    </span>
-
-                                </div>
-
-                                <p className="mt-2 text-gray-700">
-                                    {demande.motif}
-                                </p>
-
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {new Date(
-                                        demande.created_at
-                                    ).toLocaleDateString("fr-FR")}
-                                </p>
-
-                                {demande.statut === "acceptee" && (
-
-                                    <p className="text-sm text-green-600 mt-2">
-                                        Demande acceptée — en attente de validation finale.
-                                    </p>
-
-                                )}
-
-                            </div>
-
-                            <div className="text-right">
-
-                                <p className="font-bold text-lg mb-4">
-                                    {Number(
-                                        demande.montant_estime
-                                    ).toLocaleString("fr-FR")} FCFA
-                                </p>
-
-                                <div className="flex gap-3 justify-end">
-
-                                    {demande.statut === "en_attente" && (
-
-                                        <>
-                                            <button
-                                                onClick={() =>
-                                                    onAccept(demande.id)
-                                                }
-                                                className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg"
-                                            >
-                                                Accepter
-                                            </button>
-
-                                            <button
-                                                onClick={() =>
-                                                    onReject(demande.id)
-                                                }
-                                                className="border border-red-500 text-red-500 hover:bg-red-50 px-5 py-2 rounded-lg"
-                                            >
-                                                Refuser
-                                            </button>
-                                        </>
-
-                                    )}
-
-                                    {demande.statut === "acceptee" && (
-
-                                        <button
-                                            onClick={() =>
-                                                openValidateModal(demande)
-                                            }
-                                            className="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg"
-                                        >
-                                            Valider
-                                        </button>
-
-                                    )}
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    ))}
-
+                  {demande.statut === "acceptee" && (
+                    <p className="mt-2 text-sm font-medium text-emerald-700">
+                      ✅ Demande acceptée — en attente de validation finale.
+                    </p>
+                  )}
                 </div>
+              </div>
 
-            )}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+                <Amount value={demande.montant_estime} className="font-display text-2xl font-extrabold text-ink" />
 
-            <ValidateWithoutProofModal
-                isOpen={isValidateModalOpen}
-                onClose={() => {
-                    setIsValidateModalOpen(false);
-                    setSelectedDemande(null);
-                }}
-                demande={selectedDemande}
-                onConfirm={handleConfirmValidate}
-            />
+                <div className="flex gap-2">
+                  {demande.statut === "en_attente" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onAccept(demande.id)}
+                        className={`${successBtnClass} flex-1 py-2 sm:flex-none`}
+                      >
+                        <Check size={17} strokeWidth={2.6} /> Accepter
+                      </button>
 
-        </div>
-    );
+                      <button
+                        type="button"
+                        onClick={() => onReject(demande.id)}
+                        className={`${dangerGhostBtnClass} flex-1 py-2 sm:flex-none`}
+                      >
+                        <X size={17} strokeWidth={2.6} /> Refuser
+                      </button>
+                    </>
+                  )}
+
+                  {demande.statut === "acceptee" && (
+                    <button
+                      type="button"
+                      onClick={() => openValidateModal(demande)}
+                      className={`${successBtnClass} py-2`}
+                    >
+                      <ShieldCheck size={17} /> Valider
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+
+      <ValidateWithoutProofModal
+        isOpen={isValidateModalOpen}
+        onClose={() => {
+          setIsValidateModalOpen(false);
+          setSelectedDemande(null);
+        }}
+        demande={selectedDemande}
+        onConfirm={handleConfirmValidate}
+      />
+    </Panel>
+  );
 }

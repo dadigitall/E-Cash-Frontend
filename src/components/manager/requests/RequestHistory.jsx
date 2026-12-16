@@ -1,114 +1,52 @@
+import { motion, useReducedMotion } from "framer-motion";
+import { CalendarDays } from "lucide-react";
+
+import { Amount, Avatar, CompanyChip, StatusPill } from "../../ui/Kit";
+import { formatDate } from "../../ui/meta";
+
 export default function RequestHistory({ demandes }) {
-    const status = {
-        en_attente: {
-            label: "En attente",
-            color: "bg-yellow-100 text-yellow-700",
-        },
+  const reduce = useReducedMotion();
 
-        acceptee: {
-            label: "Acceptée",
-            color: "bg-green-100 text-green-700",
-        },
+  return (
+    <ul className="space-y-3">
+      {demandes.map((demande, i) => (
+        <motion.li
+          key={demande.id}
+          initial={reduce ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: Math.min(i * 0.04, 0.3) }}
+          className="card group flex flex-col gap-4 p-5 transition hover:-translate-y-0.5 md:flex-row md:items-center md:justify-between"
+        >
+          {/* Demandeur + motif */}
+          <div className="flex min-w-0 items-start gap-4">
+            <Avatar name={demande.user?.name ?? demande.user?.nom} size={44} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-ink">
+                  {demande.user?.name ?? demande.user?.nom ?? "Utilisateur inconnu"}
+                </h3>
+                <CompanyChip nom={demande.user?.entreprise?.nom ?? demande.entreprise?.nom} size={18} />
+              </div>
+              <p className="mt-1.5 break-words text-ink/85">
+                <span aria-hidden>🎯</span> {demande.motif}
+              </p>
+              {demande.commentaire_validation && (
+                <p className="mt-1.5 text-sm italic text-muted">💬 « {demande.commentaire_validation} »</p>
+              )}
+            </div>
+          </div>
 
-        preuve_envoyee: {
-            label: "Preuve envoyée",
-            color: "bg-blue-100 text-blue-700",
-        },
-
-        preuve_rejetee: {
-            label: "Preuve rejetée",
-            color: "bg-red-100 text-red-700",
-        },
-
-        terminee: {
-            label: "Terminée",
-            color: "bg-green-100 text-green-700",
-        },
-
-        rejetee: {
-            label: "Rejetée",
-            color: "bg-red-100 text-red-700",
-        },
-    };
-
-    return (
-        <div className="space-y-4">
-
-            {demandes.map((demande) => {
-
-                const current = status[demande.statut] ?? {
-                    label: demande.statut ?? "Inconnu",
-                    color: "bg-gray-100 text-gray-700",
-                };
-
-                return (
-                    <div
-                        key={demande.id}
-                        className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 hover:shadow-md transition"
-                    >
-
-                        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-
-                            {/* ================================
-                                INFORMATIONS DEMANDEUR
-                            ================================= */}
-
-                            <div>
-
-                                <h3 className="font-semibold text-lg text-gray-900">
-                                    {demande.user?.name ??
-                                        demande.user?.nom ??
-                                        "Utilisateur inconnu"}
-                                </h3>
-
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {demande.user?.entreprise?.nom ??
-                                        demande.entreprise?.nom ??
-                                        ""}
-                                </p>
-
-                                <p className="text-gray-700 mt-4">
-                                    {demande.motif}
-                                </p>
-
-                            </div>
-
-
-                            {/* ================================
-                                MONTANT + DATE
-                            ================================= */}
-
-                            <div className="text-left md:text-right">
-
-                                <p className="font-bold text-lg text-gray-900">
-                                    {Number(
-                                        demande.montant_estime ?? 0
-                                    ).toLocaleString("fr-FR")}{" "}
-                                    FCFA
-                                </p>
-
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {demande.created_at
-                                        ? new Date(
-                                            demande.created_at
-                                        ).toLocaleDateString("fr-FR")
-                                        : "-"}
-                                </p>
-
-                                <span
-                                    className={`inline-block mt-3 px-3 py-1 rounded-full text-sm ${current.color}`}
-                                >
-                                    {current.label}
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-                );
-            })}
-
-        </div>
-    );
+          {/* Montant + date + statut */}
+          <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-end">
+            <Amount value={demande.montant_estime ?? 0} className="font-display text-xl font-extrabold text-ink" />
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <CalendarDays size={13} />
+              {formatDate(demande.created_at)}
+            </p>
+            <StatusPill statut={demande.statut} size="sm" />
+          </div>
+        </motion.li>
+      ))}
+    </ul>
+  );
 }
