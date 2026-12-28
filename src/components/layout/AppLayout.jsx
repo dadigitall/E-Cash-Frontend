@@ -388,7 +388,13 @@ export default function AppLayout({ children }) {
     .find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
 
   // Page autorisée pour ce rôle ? (rien n'est bloqué tant que le rôle est inconnu)
-  const autorise = !pret || menu.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
+  // « /dashboard » est l'accueil de tout le monde ; ses sous-pages ne sont
+  // ouvertes qu'aux rôles qui les ont dans leur menu.
+  const chemin = pathname.replace(/\/+$/, "") || "/";
+  const autorise =
+    !pret ||
+    chemin === "/dashboard" ||
+    menu.some((i) => i.to !== "/dashboard" && (chemin === i.to || chemin.startsWith(`${i.to}/`)));
 
   useEffect(() => {
     if (pret && !autorise) navigate("/dashboard", { replace: true });

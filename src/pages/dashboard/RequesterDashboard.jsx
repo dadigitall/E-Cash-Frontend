@@ -20,7 +20,8 @@ import { Callout, EmptyState, Panel } from "../../components/ui/Kit";
 import { primaryBtnClass } from "../../components/ui/styles";
 import { salutation } from "../../components/ui/meta";
 
-const ACTIVE_STATUSES = ["en_attente", "acceptee", "preuve_envoyee"];
+// Même liste que Demande::STATUTS_ACTIFS côté serveur
+const ACTIVE_STATUSES = ["en_attente", "acceptee", "preuve_envoyee", "preuve_rejetee"];
 
 /* Le parcours d'une demande, expliqué simplement */
 const PARCOURS = [
@@ -130,7 +131,7 @@ export default function RequesterDashboard() {
         <section className="grid gap-4 sm:grid-cols-3">
           <StatCard
             label="En cours"
-            hint="En attente, acceptées ou en vérification"
+            hint="Jusqu'à la clôture ou au refus de la demande"
             value={activeCount}
             emoji="⏳"
             tone="amber"

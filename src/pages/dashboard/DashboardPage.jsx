@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
+import { Navigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
 
 import RequesterDashboard from "./RequesterDashboard";
 import ManagerDashboard from "./ManagerDashboard";
-import SupervisorDashboard from "./SupervisorDashboard";
 
 export default function DashboardPage() {
   const { auth } = useAuth();
@@ -17,7 +17,7 @@ export default function DashboardPage() {
       return <ManagerDashboard />;
 
     case "superviseur":
-      return <SupervisorDashboard />;
+      return <Navigate to="/dashboard/superviseur" replace />;
 
     default:
       return (

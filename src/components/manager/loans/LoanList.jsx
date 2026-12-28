@@ -47,7 +47,7 @@ export default function LoanList({ emprunts, onRepay, loading = false }) {
         compact
         emoji="🤝"
         title="Aucun emprunt enregistré"
-        description="Les prêts entre caisses apparaîtront ici. Lancez-en un depuis le tableau de bord, bouton « Emprunt intercaisses »."
+        description="Les prêts entre caisses apparaîtront ici dès qu'un gestionnaire en enregistrera un depuis son tableau de bord."
       />
     );
   }

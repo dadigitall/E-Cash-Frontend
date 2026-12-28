@@ -1,7 +1,7 @@
 import { BalanceCard, Reveal } from "../ui/DashboardKit";
 import { companyFromName } from "../../theme/companies";
 
-// Props inchangées : caisses (GreenPay, DA Digit All) et totalCaisses.
+// Props : caisses (toutes) et totalCaisses.
 export default function StatsCards({ caisses = [], totalCaisses = 0 }) {
   const total = caisses.reduce((t, c) => t + Number(c.solde || 0), 0);
   const pluriel = totalCaisses > 1 ? "s" : "";
@@ -24,7 +24,7 @@ export default function StatsCards({ caisses = [], totalCaisses = 0 }) {
             label="Solde total"
             value={total}
             emoji="🏦"
-            caption="Cumul des caisses principales GreenPay et DA Digit All"
+            caption="Cumul de toutes les caisses"
           />
         </Reveal>
 
@@ -33,7 +33,7 @@ export default function StatsCards({ caisses = [], totalCaisses = 0 }) {
             <BalanceCard
               label={caisse.nom}
               value={Number(caisse.solde || 0)}
-              companyKey={companyFromName(caisse.nom) ?? undefined}
+              companyKey={companyFromName(caisse.entreprise?.nom ?? caisse.nom) ?? undefined}
             />
           </Reveal>
         ))}

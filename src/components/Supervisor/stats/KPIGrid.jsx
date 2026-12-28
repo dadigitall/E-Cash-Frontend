@@ -9,33 +9,46 @@ import {
 } from "../../ui/DashboardKit";
 import { companyFromName } from "../../../theme/companies";
 
-// Props inchangées : stats { solde_total, entrees_mois, sorties_mois } et caisses.
-export default function KPIGrid({ stats = {}, caisses = [] }) {
+const SUFFIXES = {
+  "Aujourd'hui": "du jour",
+  "Cette semaine": "de la semaine",
+  "Ce mois": "du mois",
+  "Cette année": "de l'année",
+  Toutes: "au total",
+};
+
+// stats { solde_total, entrees, sorties } et caisses, selon les filtres choisis.
+export default function KPIGrid({ stats = {}, caisses = [], periode = "Ce mois", entreprise = "Toutes" }) {
   const solde = Number(stats.solde_total || 0);
-  const entrees = Number(stats.entrees_mois || 0);
-  const sorties = Number(stats.sorties_mois || 0);
+  const entrees = Number(stats.entrees || 0);
+  const sorties = Number(stats.sorties || 0);
   const ratio = entrees > 0 ? Math.round((sorties / entrees) * 100) : null;
+  const suffixe = SUFFIXES[periode] ?? "du mois";
 
   return (
-    <section aria-label="Indicateurs du mois" className="space-y-4">
+    <section aria-label="Indicateurs" className="space-y-4">
       <div className="grid gap-4 md:grid-cols-[1.25fr_1fr_1fr]">
         <Reveal>
           <BalanceCard
             label="Solde total"
             emoji="🏦"
-            caption="Somme de toutes les caisses, toutes entreprises confondues"
+            caption={
+              entreprise === "Toutes"
+                ? "Somme de toutes les caisses, toutes entreprises confondues"
+                : `Somme des caisses ${entreprise}`
+            }
             value={solde}
             ratio={ratio}
             ratioLabel={
               ratio != null
-                ? `Les sorties représentent ${ratio} % des entrées du mois`
+                ? `Les sorties représentent ${ratio} % des entrées ${suffixe}`
                 : undefined
             }
           />
         </Reveal>
         <Reveal delay={0.08}>
           <StatCard
-            label="Entrées du mois"
+            label={`Entrées ${suffixe}`}
             value={entrees}
             unit="FCFA"
             icon={ArrowDownLeft}
@@ -46,7 +59,7 @@ export default function KPIGrid({ stats = {}, caisses = [] }) {
         </Reveal>
         <Reveal delay={0.16}>
           <StatCard
-            label="Sorties du mois"
+            label={`Sorties ${suffixe}`}
             value={sorties}
             unit="FCFA"
             icon={ArrowUpRight}

@@ -161,12 +161,9 @@ export default function Employee() {
     // AJOUT EMPLOYÉ
     // =========================
 
+    // La fenêtre reste ouverte : elle affiche la confirmation (email envoyé)
     async function handleEmployeeCreated() {
-
-        setIsRequesterModalOpen(false);
-
         await fetchEmployees();
-
     }
 
 
@@ -479,7 +476,7 @@ export default function Employee() {
                         </button>
                         <button type="button" onClick={handleConfirmDelete} disabled={deleting} className={dangerBtnClass}>
                             {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-                            {deleting ? "Suppression…" : "Supprimer définitivement"}
+                            {deleting ? "Suppression…" : "Supprimer le compte"}
                         </button>
                     </>
                 }
@@ -495,7 +492,7 @@ export default function Employee() {
                         </div>
                     )}
                     <Callout tone="warning" emoji="⚠️">
-                        Cette action est irréversible.
+                        Ses demandes et dépenses restent dans l'historique. Pour lui redonner accès, ajoutez-le à nouveau avec la même adresse.
                     </Callout>
                     {deleteError && <Callout tone="danger">{deleteError}</Callout>}
                 </div>

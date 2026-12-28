@@ -25,4 +25,16 @@ api.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
+// Session expirée ou compte désactivé : retour à la page de connexion
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && localStorage.getItem("token")) {
+      ["token", "user", "role", "entreprise"].forEach((cle) => localStorage.removeItem(cle));
+      window.location.replace("/");
+    }
+    return Promise.reject(error);
+  },
+);
+
 export default api;

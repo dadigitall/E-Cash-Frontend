@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   TrendingUp,
@@ -12,6 +11,7 @@ import {
   CalendarRange,
 } from "lucide-react";
 
+import api from "../../../services/api";
 import { CompanyLogo } from "../../ui/DashboardKit";
 import { Callout, EmptyState, PageHeader, Panel, SkeletonRows } from "../../ui/Kit";
 import { Field } from "../../ui/Field";
@@ -19,9 +19,6 @@ import { inputClass, outlineBtnClass, primaryBtnClass } from "../../ui/styles";
 import { companyFromName } from "../../../theme/companies";
 
 const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:8000/api`;
 
 export default function Rapport() {
   const [rapport, setRapport] = useState(null);
@@ -52,40 +49,17 @@ export default function Rapport() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
 
-  const token = useMemo(() => localStorage.getItem("token"), []);
-
-  const headers = useMemo(
-    () => ({
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    }),
-    [token],
-  );
-
   useEffect(() => {
-    if (!token) {
-      setError("Session expirée, veuillez vous reconnecter.");
-      return;
-    }
-
-    const chargerEntreprises = async () => {
-      try {
-        const response = await axios.get(`${API_BASE_URL}/entreprises`, {
-          headers,
-        });
-        setEntreprises(response.data);
-      } catch (err) {
+    api
+      .get("/entreprises")
+      .then((response) => setEntreprises(response.data))
+      .catch((err) => {
         console.error("Erreur chargement entreprises :", err);
         setError("Impossible de charger les entreprises.");
-      }
-    };
-
-    chargerEntreprises();
-  }, [headers, token]);
+      });
+  }, []);
 
   const chargerRapport = async () => {
-    if (!token) return;
-
     setLoading(true);
     setError("");
 
@@ -104,10 +78,7 @@ export default function Rapport() {
         params.date_fin = dateFin;
       }
 
-      const response = await axios.get(`${API_BASE_URL}/rapports/mouvements`, {
-        headers,
-        params,
-      });
+      const response = await api.get("/rapports/mouvements", { params });
 
       setRapport(response.data);
     } catch (err) {
@@ -146,42 +117,19 @@ export default function Rapport() {
     chargerRapport();
   };
 
-  // Le solde cumulé n'est fiable que si on affiche entrées ET sorties.
-  // Filtré sur un seul type, on le masque pour éviter d'afficher un solde faux.
-  const soldeFiable = type === "tout";
-
   const mouvementsParCaisse = useMemo(() => {
-    if (!rapport?.mouvements) return {};
-
     const groupes = {};
 
-    const tries = [...rapport.mouvements].sort(
-      (a, b) => new Date(a.date) - new Date(b.date),
-    );
-
-    tries.forEach((mvt) => {
-      if (!groupes[mvt.caisse]) {
-        groupes[mvt.caisse] = {
-          solde: Number(mvt.solde_avant ?? 0),
-          lignes: [],
-        };
-      }
-
-      const signe = mvt.type === "entree" ? 1 : -1;
-      groupes[mvt.caisse].solde += signe * Number(mvt.montant);
-
-      groupes[mvt.caisse].lignes.push({
-        ...mvt,
-        solde_apres: soldeFiable ? groupes[mvt.caisse].solde : null,
-      });
+    // L'API renvoie du plus récent au plus ancien, avec le solde réel après chaque ligne
+    [...(rapport?.mouvements ?? [])].reverse().forEach((mvt) => {
+      groupes[mvt.caisse] ??= { lignes: [] };
+      groupes[mvt.caisse].lignes.push(mvt);
     });
 
     return groupes;
-  }, [rapport, soldeFiable]);
+  }, [rapport]);
 
   const exporter = async (format) => {
-    if (!token) return;
-
     setExporting(true);
     setError("");
 
@@ -200,16 +148,9 @@ export default function Rapport() {
         params.date_fin = dateFin;
       }
 
-      const url =
-        format === "pdf"
-          ? `${API_BASE_URL}/rapports/export/pdf`
-          : `${API_BASE_URL}/rapports/export/excel`;
+      const url = format === "pdf" ? "/rapports/export/pdf" : "/rapports/export/excel";
 
-      const response = await axios.get(url, {
-        headers,
-        params,
-        responseType: "blob",
-      });
+      const response = await api.get(url, { params, responseType: "blob" });
 
       const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
 
@@ -437,13 +378,6 @@ export default function Rapport() {
             </div>
           </div>
 
-          {!soldeFiable && (
-            <Callout tone="warning" emoji="ℹ️">
-              Le solde cumulé n'est pas affiché car un filtre « entrées uniquement » ou « sorties uniquement » est
-              actif : il ne refléterait pas le vrai solde de caisse.
-            </Callout>
-          )}
-
           {Object.keys(mouvementsParCaisse).length === 0 ? (
             <div className="card">
               <EmptyState
@@ -504,7 +438,7 @@ export default function Rapport() {
                       <tbody>
                         {lignes.map((mvt) => (
                           <tr
-                            key={mvt.id ?? `${mvt.caisse}-${mvt.date}-${mvt.montant}`}
+                            key={mvt.ref}
                             className="border-b border-line/60 transition-colors last:border-0 hover:bg-brand-soft/40"
                           >
                             <td className="num whitespace-nowrap px-5 py-3 text-muted">{formatDate(mvt.date)}</td>
@@ -528,7 +462,7 @@ export default function Rapport() {
                               {formatMontant(mvt.montant)} FCFA
                             </td>
                             <td className="num whitespace-nowrap px-5 py-3 text-right font-semibold text-ink">
-                              {mvt.solde_apres === null ? "—" : `${formatMontant(mvt.solde_apres)} FCFA`}
+                              {`${formatMontant(mvt.solde_apres)} FCFA`}
                             </td>
                           </tr>
                         ))}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import api from "../../services/api";
@@ -10,6 +10,15 @@ import KPIGrid from "../../components/Supervisor/stats/KPIGrid";
 import DashboardFilters from "../../components/Supervisor/filters/DashboardFilters";
 import RequestsTable from "../../components/Supervisor/requests/RequestsTable";
 import SupervisorHistory from "../../components/Supervisor/history/SupervisorHistory";
+
+// Libellés du filtre « Période » → valeur attendue par l'API
+const PERIODES = {
+  "Aujourd'hui": "jour",
+  "Cette semaine": "semaine",
+  "Ce mois": "mois",
+  "Cette année": "annee",
+  Toutes: "tout",
+};
 
 export default function SupervisorDashboard() {
   // Le superviseur voit les deux entreprises : thème neutre
@@ -38,19 +47,26 @@ export default function SupervisorDashboard() {
   const [periode, setPeriode] = useState("Ce mois");
   const [employe, setEmploye] = useState("Tous");
 
+  const entrepriseId = caisses.find((c) => c.entreprise?.nom === entreprise)?.entreprise_id;
+  const dernierChargement = useRef(0); // ignore une réponse devancée par un autre filtre
+
   async function fetchDashboard() {
+    const numero = ++dernierChargement.current;
+    const params = { periode: PERIODES[periode] ?? "mois" };
+    if (entrepriseId) params.entreprise_id = entrepriseId;
+
     try {
       const [caissesRes, demandesRes, mouvementsRes] = await Promise.all([
         api.get("/caisses"),
 
-        api.get("/rapports", {
-          params: { periode: "mois" },
-        }),
+        api.get("/rapports", { params }),
 
         api.get("/rapports/mouvements", {
-          params: { type_mouvement: "tout", periode: "mois" },
+          params: { ...params, type_mouvement: "tout" },
         }),
       ]);
+
+      if (numero !== dernierChargement.current) return;
 
       // CAISSES
       const caissesData = Array.isArray(caissesRes.data)
@@ -60,15 +76,9 @@ export default function SupervisorDashboard() {
       setCaisses(caissesData);
 
       // KPI
-      const soldeTotal = caissesData.reduce(
-        (total, caisse) => total + Number(caisse.solde || 0),
-        0,
-      );
-
       setStats({
-        solde_total: soldeTotal,
-        entrees_mois: Number(mouvementsRes.data?.total_entrees || 0),
-        sorties_mois: Number(mouvementsRes.data?.total_sorties || 0),
+        entrees: Number(mouvementsRes.data?.total_entrees || 0),
+        sorties: Number(mouvementsRes.data?.total_sorties || 0),
       });
 
       // DEMANDES
@@ -106,7 +116,7 @@ export default function SupervisorDashboard() {
     } else {
       fetchDashboard();
     }
-  }, [isHistorique]);
+  }, [isHistorique, periode, entrepriseId]);
 
   const filteredCaisses = caisses.filter((caisse) => {
     if (entreprise === "Toutes") {
@@ -145,7 +155,15 @@ export default function SupervisorDashboard() {
         </Reveal>
       ) : (
         <>
-          <KPIGrid stats={stats} caisses={filteredCaisses} />
+          <KPIGrid
+            stats={{
+              ...stats,
+              solde_total: filteredCaisses.reduce((total, c) => total + Number(c.solde || 0), 0),
+            }}
+            caisses={filteredCaisses}
+            periode={periode}
+            entreprise={entreprise}
+          />
 
           <Reveal delay={0.3}>
             <DashboardFilters

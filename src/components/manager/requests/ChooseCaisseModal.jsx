@@ -25,6 +25,8 @@ export default function ChooseCaisseModal({ isOpen, onClose, demande, caisses, o
     setLoading(true);
     try {
       await onConfirm(demande.id, selectedCaisseId);
+    } catch {
+      // le message d'erreur est déjà affiché par le tableau de bord
     } finally {
       setLoading(false);
     }
@@ -33,6 +35,8 @@ export default function ChooseCaisseModal({ isOpen, onClose, demande, caisses, o
   if (!demande) return null;
 
   const montant = Number(demande.montant_estime);
+  // Seules les caisses de l'entreprise du demandeur peuvent payer (règle du serveur)
+  const caissesEntreprise = caisses.filter((c) => c.entreprise_id === demande.entreprise_id);
 
   return (
     <Modal isOpen={isOpen} onOpenChange={onClose} placement="center" scrollBehavior="inside" size="lg" classNames={heroModal}>
@@ -65,11 +69,11 @@ export default function ChooseCaisseModal({ isOpen, onClose, demande, caisses, o
             <span className="ml-1 font-normal text-muted">— les caisses au solde insuffisant sont grisées.</span>
           </p>
 
-          {caisses.length === 0 ? (
-            <EmptyState compact emoji="🏦" title="Aucune caisse disponible" description="Créez ou approvisionnez une caisse avant d'accepter la demande." />
+          {caissesEntreprise.length === 0 ? (
+            <EmptyState compact emoji="🏦" title="Aucune caisse pour cette entreprise" description="Créez une caisse pour l'entreprise du demandeur avant d'accepter." />
           ) : (
             <div role="radiogroup" aria-label="Caisse" className="space-y-2.5">
-              {caisses.map((caisse, i) => {
+              {caissesEntreprise.map((caisse, i) => {
                 const insuffisant = Number(caisse.solde) < montant;
                 const choisi = selectedCaisseId === Number(caisse.id);
                 const key = companyFromName(caisse.entreprise?.nom ?? caisse.nom);

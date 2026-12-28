@@ -74,7 +74,7 @@ export default function RequestCard({ request, onProofUploaded, index = 0 }) {
         {peutDeposer && (
           <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-accent-soft/70 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-ink/80">
-              <span aria-hidden>📸</span> Facture, ticket de caisse ou reçu (photo ou PDF, 5 Mo max).
+              <span aria-hidden>📸</span> Facture, ticket de caisse ou reçu (photo ou PDF).
             </p>
             <motion.button
               type="button"

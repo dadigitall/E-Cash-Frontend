@@ -22,10 +22,7 @@ import { PageHeader } from "../../components/ui/Kit";
 import { toast } from "../../components/ui/toast";
 import { accentBtnClass, primaryBtnClass } from "../../components/ui/styles";
 import { dateDuJour, salutation } from "../../components/ui/meta";
-import { normaliser } from "../../theme/companies";
 import api from "../../services/api";
-
-const NOMS_CAISSES_BASE = ["greenpay", "da digit all"];
 
 export default function ManagerDashboard() {
   // Le manager voit les deux entreprises : thème neutre
@@ -76,11 +73,23 @@ export default function ManagerDashboard() {
 
   const toList = (data) => (Array.isArray(data) ? data : (data?.data ?? []));
 
+  // La liste est paginée côté serveur : sans lire toutes les pages, les demandes
+  // au-delà des 20 plus récentes restaient invisibles.
+  async function chargerDemandes() {
+    const premiere = await api.get("/demandes/en-attente");
+    const suivantes = await Promise.all(
+      Array.from({ length: (premiere.data?.last_page ?? 1) - 1 }, (_, i) =>
+        api.get(`/demandes/en-attente?page=${i + 2}`),
+      ),
+    );
+    return { data: [premiere, ...suivantes].flatMap((res) => toList(res.data)) };
+  }
+
   async function fetchDashboard() {
     // allSettled : une route qui échoue ne bloque plus les deux autres
     const [caissesRes, demandesRes, preuvesRes] = await Promise.allSettled([
       api.get("/caisses"),
-      api.get("/demandes/en-attente"),
+      chargerDemandes(),
       api.get("/preuves/en-attente"),
     ]);
 
@@ -99,12 +108,6 @@ export default function ManagerDashboard() {
     setDemandes(lire(demandesRes, "/demandes/en-attente"));
     setPreuves(lire(preuvesRes, "/preuves/en-attente"));
   }
-
-  const caissesDashboard = caisses.filter((caisse) =>
-    NOMS_CAISSES_BASE.some((nomBase) =>
-      normaliser(caisse.nom).includes(nomBase),
-    ),
-  );
 
   // =====================================================
   // HISTORIQUE
@@ -187,16 +190,11 @@ export default function ManagerDashboard() {
         label: "Demande acceptée",
       });
     } catch (error) {
-      if (error.response?.status === 422) {
-        toast.error(
-          "Solde insuffisant",
-          error.response.data?.message ||
-            "Solde insuffisant pour cette opération.",
-        );
-      } else {
-        console.error("Erreur :", error);
-        toast.error("Une erreur est survenue", "La demande n'a pas pu être acceptée.");
-      }
+      console.error("Erreur :", error);
+      toast.error(
+        "Acceptation impossible",
+        error.response?.data?.message || "La demande n'a pas pu être acceptée.",
+      );
 
       throw error; // pour que le loading de la modal s'arrête proprement
     }
@@ -433,7 +431,7 @@ export default function ManagerDashboard() {
           </Reveal>
 
           <div id="soldes-caisses" className="scroll-mt-28">
-            <StatsCards caisses={caissesDashboard} totalCaisses={caisses.length} />
+            <StatsCards caisses={caisses} totalCaisses={caisses.length} />
           </div>
 
           <Reveal delay={0.1}>

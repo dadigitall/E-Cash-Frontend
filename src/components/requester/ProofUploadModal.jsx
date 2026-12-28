@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Button } from "@heroui/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CloudUpload, FileText, RefreshCw, Send } from "lucide-react";
@@ -9,7 +9,47 @@ import { Callout, EmojiBadge } from "../ui/Kit";
 import { Field } from "../ui/Field";
 import { heroGhostBtn, heroModal, heroPrimaryBtn, inputClass } from "../ui/styles";
 
-const TAILLE_MAX = 5 * 1024 * 1024; // indication affichée (le serveur fait foi)
+const TAILLE_MAX = 5 * 1024 * 1024; // limite du serveur
+const TAILLE_SANS_RETOUCHE = 1.5 * 1024 * 1024;
+const COTE_MAX = 2200; // pixels : largement assez pour lire un reçu
+
+// Les photos de téléphone dépassent souvent 5 Mo et le serveur ne lit pas le WEBP :
+// les images sont converties en JPEG allégé avant l'envoi. Les PDF partent tels quels.
+async function preparerFichier(fichier) {
+  if (fichier.type === "application/pdf" || /\.pdf$/i.test(fichier.name)) {
+    if (fichier.size > TAILLE_MAX) {
+      throw new Error("Ce PDF dépasse 5 Mo. Envoyez une version plus légère ou une photo du reçu.");
+    }
+    return fichier;
+  }
+
+  if (["image/jpeg", "image/png"].includes(fichier.type) && fichier.size <= TAILLE_SANS_RETOUCHE) {
+    return fichier;
+  }
+
+  let image;
+  try {
+    image = await createImageBitmap(fichier);
+  } catch {
+    throw new Error("Ce format n'est pas pris en charge (HEIC par exemple). Choisissez une photo JPG ou PNG, ou un PDF.");
+  }
+
+  const echelle = Math.min(1, COTE_MAX / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * echelle);
+  canvas.height = Math.round(image.height * echelle);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // fond blanc pour les images transparentes
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+
+  const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+  if (!blob || blob.size > TAILLE_MAX) {
+    throw new Error("Impossible d'alléger cette image. Reprenez la photo ou envoyez un PDF.");
+  }
+  return new File([blob], `${fichier.name.replace(/\.[^.]*$/, "")}.jpg`, { type: "image/jpeg" });
+}
 
 const tailleLisible = (o) =>
   o > 1024 * 1024 ? `${(o / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(o / 1024))} Ko`;
@@ -20,9 +60,13 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [survol, setSurvol] = useState(false);
+  const [preparation, setPreparation] = useState(false);
+  const choix = useRef(0); // ignore le résultat d'un fichier remplacé entre-temps
 
   useEffect(() => {
     if (!isOpen) {
+      choix.current += 1;
+      setPreparation(false);
       setMontant("");
       setPreuve(null);
       setError("");
@@ -72,10 +116,21 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
     }
   }
 
-  function choisir(fichier) {
-    if (fichier) {
-      setPreuve(fichier);
-      setError("");
+  async function choisir(fichier) {
+    if (!fichier) return;
+    const numero = ++choix.current;
+    setError("");
+    setPreparation(true);
+    try {
+      const pret = await preparerFichier(fichier);
+      if (numero === choix.current) setPreuve(pret);
+    } catch (err) {
+      if (numero === choix.current) {
+        setPreuve(null);
+        setError(err.message);
+      }
+    } finally {
+      if (numero === choix.current) setPreparation(false);
     }
   }
 
@@ -147,7 +202,7 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
             label="Pièce justificative"
             emoji="📎"
             required
-            hint="Photo nette ou scan de la facture / du reçu. Formats acceptés : JPG, PNG ou PDF — 5 Mo maximum."
+            hint="Photo nette de la facture ou du reçu (les grandes photos sont allégées automatiquement), ou PDF de 5 Mo maximum."
           >
             <label
               onDragOver={(e) => {
@@ -191,9 +246,6 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">✅ {preuve.name}</p>
                     <p className="text-sm text-muted">{tailleLisible(preuve.size)}</p>
-                    {preuve.size > TAILLE_MAX && (
-                      <p className="mt-1 text-sm font-medium text-amber-700">⚠️ Fichier volumineux : il risque d'être refusé.</p>
-                    )}
                     <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand">
                       <RefreshCw size={12} /> Cliquez pour changer de fichier
                     </p>
@@ -228,7 +280,7 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
 
           <Button
             className={heroPrimaryBtn}
-            isLoading={loading}
+            isLoading={loading || preparation}
             onPress={handleSubmit}
             startContent={!loading && <Send size={16} />}
           >

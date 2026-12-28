@@ -14,7 +14,7 @@ export default function DashboardHeader({ historique = false }) {
       emoji="👑"
       eyebrow={`Espace superviseur · ${dateDuJour()}`}
       title="Supervision financière"
-      description="Vue consolidée de GreenPay et DA Digit All : soldes, flux du mois et dernières demandes."
+      description="Vue consolidée de GreenPay et DA Digit All : soldes, flux de la période et dernières demandes."
     />
   );
 }

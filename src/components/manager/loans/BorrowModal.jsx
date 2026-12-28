@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
   ModalContent,
@@ -88,6 +88,17 @@ export default function BorrowModal({ isOpen, onClose, caisses, onSuccess }) {
   const [motif, setMotif] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Formulaire vierge à chaque ouverture (sans ancienne saisie ni ancienne erreur)
+  useEffect(() => {
+    if (isOpen) {
+      setCaissePreteuseId("");
+      setCaisseEmprunteuseId("");
+      setMontant("");
+      setMotif("");
+      setError("");
+    }
+  }, [isOpen]);
 
   async function handleSubmit(e) {
     e.preventDefault();
