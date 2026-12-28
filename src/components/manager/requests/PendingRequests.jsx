@@ -7,7 +7,7 @@ import { Amount, Avatar, CompanyChip, EmptyState, Panel, StatusPill } from "../.
 import { formatDate } from "../../ui/meta";
 import { dangerGhostBtnClass, successBtnClass } from "../../ui/styles";
 
-export default function PendingRequests({ demandes, onAccept, onValidateWithoutProof, onReject }) {
+export default function PendingRequests({ demandes, monId, onAccept, onValidateWithoutProof, onReject }) {
   const [isValidateModalOpen, setIsValidateModalOpen] = useState(false);
   const [selectedDemande, setSelectedDemande] = useState(null);
   const reduce = useReducedMotion();
@@ -51,7 +51,10 @@ export default function PendingRequests({ demandes, onAccept, onValidateWithoutP
                 <Avatar name={demande.user?.name} size={46} />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold text-ink">{demande.user?.name ?? "Employé"}</h3>
+                    <h3 className="font-bold text-ink">
+                      {demande.user?.name ?? "Employé"}
+                      {demande.user_id === monId && <span className="font-medium text-muted"> (vous)</span>}
+                    </h3>
                     <CompanyChip nom={demande.entreprise?.nom} size={18} />
                     {demande.statut !== "en_attente" && <StatusPill statut={demande.statut} size="sm" />}
                   </div>
@@ -68,6 +71,13 @@ export default function PendingRequests({ demandes, onAccept, onValidateWithoutP
                   {demande.statut === "acceptee" && (
                     <p className="mt-2 text-sm font-medium text-emerald-700">
                       ✅ Demande acceptée — en attente de validation finale.
+                    </p>
+                  )}
+
+                  {demande.statut === "preuve_rejetee" && (
+                    <p className="mt-2 break-words text-sm font-medium text-orange-700">
+                      ❌ Justificatif refusé, un nouvel envoi est attendu.
+                      {demande.preuve?.commentaire && ` Raison : ${demande.preuve.commentaire}`}
                     </p>
                   )}
                 </div>
@@ -97,13 +107,13 @@ export default function PendingRequests({ demandes, onAccept, onValidateWithoutP
                     </>
                   )}
 
-                  {demande.statut === "acceptee" && (
+                  {(demande.statut === "acceptee" || demande.statut === "preuve_rejetee") && (
                     <button
                       type="button"
                       onClick={() => openValidateModal(demande)}
                       className={`${successBtnClass} py-2`}
                     >
-                      <ShieldCheck size={17} /> Valider
+                      <ShieldCheck size={17} /> Valider sans justificatif
                     </button>
                   )}
                 </div>

@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { UserPlus, Wallet } from "lucide-react";
 
 import StatsCards from "../../components/manager/StatsCards";
 import AlertSoldeInsuffisant from "../../components/manager/AlertSoldeInsuffisant";
 import PendingRequests from "../../components/manager/requests/PendingRequests";
-import HistorySection from "../../components/manager/history/HistorySection";
 import QuickActions from "../../components/manager/actions/QuickActions";
 import PendingProofs from "../../components/manager/proofs/PendingProofs";
 import ProofViewerModal from "../../components/manager/proofs/ProofViewerModal";
@@ -15,7 +13,8 @@ import AddRequesterModal from "../../components/users/AddRequesterModal";
 import ChooseCaisseModal from "../../components/manager/requests/ChooseCaisseModal";
 import SupplyCaisseModal from "../../components/manager/caisses/SupplyCaisseModal";
 import MoneyFlow from "../../components/ui/MoneyFlow";
-import { Pagination, Reveal } from "../../components/ui/DashboardKit";
+import ReasonModal from "../../components/ui/ReasonModal";
+import { Reveal } from "../../components/ui/DashboardKit";
 import { useForceNeutralTheme } from "../../theme/CompanyThemeProvider";
 import { useAuth } from "../../context/AuthContext";
 import { PageHeader } from "../../components/ui/Kit";
@@ -31,27 +30,17 @@ export default function ManagerDashboard() {
   const { auth } = useAuth();
   const user = auth?.user;
 
-  const location = useLocation();
-  const isHistorique = location.pathname === "/dashboard/historique";
-
   const [caisses, setCaisses] = useState([]);
   const [demandes, setDemandes] = useState([]);
   const [preuves, setPreuves] = useState([]);
-  const [historique, setHistorique] = useState([]);
-  const [historiquePage, setHistoriquePage] = useState(1);
-
-  const [historiquePagination, setHistoriquePagination] = useState({
-    current_page: 1,
-    last_page: 1,
-    per_page: 10,
-    total: 0,
-  });
-
   const [isBorrowModalOpen, setIsBorrowModalOpen] = useState(false);
   const [isRequesterModalOpen, setIsRequesterModalOpen] = useState(false);
   const [isCaisseChoiceModalOpen, setIsCaisseChoiceModalOpen] = useState(false);
   const [isSupplyModalOpen, setIsSupplyModalOpen] = useState(false);
   const [selectedDemande, setSelectedDemande] = useState(null);
+
+  // Refus en cours de saisie : { type: "demande" | "preuve", id }
+  const [refus, setRefus] = useState(null);
 
   // Preuve affichée dans la fenêtre
   const [selectedProof, setSelectedProof] = useState(null);
@@ -64,12 +53,8 @@ export default function ManagerDashboard() {
   // =====================================================
 
   useEffect(() => {
-    if (isHistorique) {
-      fetchHistorique();
-    } else {
-      fetchDashboard();
-    }
-  }, [isHistorique]);
+    fetchDashboard();
+  }, []);
 
   const toList = (data) => (Array.isArray(data) ? data : (data?.data ?? []));
 
@@ -107,29 +92,6 @@ export default function ManagerDashboard() {
     setCaisses(lire(caissesRes, "/caisses"));
     setDemandes(lire(demandesRes, "/demandes/en-attente"));
     setPreuves(lire(preuvesRes, "/preuves/en-attente"));
-  }
-
-  // =====================================================
-  // HISTORIQUE
-  // =====================================================
-
-  async function fetchHistorique(page = 1) {
-    try {
-      const response = await api.get(`/demandes/historique?page=${page}`);
-
-      setHistorique(toList(response.data));
-
-      setHistoriquePagination({
-        current_page: response.data.current_page ?? 1,
-        last_page: response.data.last_page ?? 1,
-        per_page: response.data.per_page ?? 10,
-        total: response.data.total ?? 0,
-      });
-
-      setHistoriquePage(response.data.current_page ?? 1);
-    } catch (error) {
-      console.error("Erreur récupération historique :", error);
-    }
   }
 
   // =====================================================
@@ -200,16 +162,21 @@ export default function ManagerDashboard() {
     }
   }
 
-  async function handleReject(id) {
-    try {
-      await api.post(`/demandes/${id}/rejeter`);
+  // Le refus passe par une fenêtre qui demande la raison
+  const handleReject = (id) => setRefus({ type: "demande", id });
+  const handleRejectProof = (id) => setRefus({ type: "preuve", id });
 
-      await fetchDashboard();
+  async function confirmerRefus(raison) {
+    if (refus.type === "preuve") {
+      await api.post(`/preuves/${refus.id}/rejeter`, { commentaire: raison });
+      toast.info("Justificatif rejeté", "L'employé devra en déposer un nouveau.");
+    } else {
+      await api.post(`/demandes/${refus.id}/rejeter`, { commentaire_validation: raison });
       toast.info("Demande refusée", "L'employé sera informé de votre décision.");
-    } catch (error) {
-      console.error(error);
-      toast.error("Refus impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
+
+    setRefus(null);
+    await fetchDashboard();
   }
 
   // =====================================================
@@ -225,18 +192,6 @@ export default function ManagerDashboard() {
     } catch (error) {
       console.error(error);
       toast.error("Validation impossible", error.response?.data?.message || "Réessayez dans un instant.");
-    }
-  }
-
-  async function handleRejectProof(id) {
-    try {
-      await api.post(`/preuves/${id}/rejeter`);
-
-      await fetchDashboard();
-      toast.info("Justificatif rejeté", "L'employé devra en déposer un nouveau.");
-    } catch (error) {
-      console.error(error);
-      toast.error("Rejet impossible", error.response?.data?.message || "Réessayez dans un instant.");
     }
   }
 
@@ -300,14 +255,17 @@ export default function ManagerDashboard() {
   const salut = salutation();
   const prenom = (user?.name ?? "").trim().split(/\s+/)[0];
 
+  // Après un refus de justificatif, la main est à l'employé : pas « à traiter »
+  const aTraiter = demandes.filter((d) => d.statut !== "preuve_rejetee").length;
+
   // Raccourcis « à faire » : défilent jusqu'à la section concernée
   const aFaire = [
     {
       id: "demandes-a-traiter",
       emoji: "⏳",
-      valeur: demandes.length,
-      libelle: demandes.length > 1 ? "demandes à traiter" : "demande à traiter",
-      urgent: demandes.length > 0,
+      valeur: aTraiter,
+      libelle: aTraiter > 1 ? "demandes à traiter" : "demande à traiter",
+      urgent: aTraiter > 0,
     },
     {
       id: "preuves-a-verifier",
@@ -330,36 +288,6 @@ export default function ManagerDashboard() {
 
   return (
     <div className="space-y-8">
-      {isHistorique ? (
-        // ==========================================
-        // PAGE HISTORIQUE
-        // ==========================================
-
-        <section className="space-y-6">
-          <PageHeader
-            emoji="🗂️"
-            eyebrow="Espace gestionnaire"
-            title="Historique des demandes"
-            description="Toutes les demandes déjà traitées par l'équipe, des plus récentes aux plus anciennes."
-          />
-
-          <Reveal delay={0.08}>
-            <HistorySection demandes={historique} />
-          </Reveal>
-
-          <Pagination
-            current={historiquePage}
-            last={historiquePagination.last_page}
-            total={historiquePagination.total}
-            onChange={fetchHistorique}
-          />
-        </section>
-      ) : (
-        // ==========================================
-        // DASHBOARD PRINCIPAL
-        // ==========================================
-
-        <>
           <PageHeader
             emoji="🧮"
             eyebrow={`Espace gestionnaire · ${dateDuJour()}`}
@@ -442,6 +370,7 @@ export default function ManagerDashboard() {
             <div id="demandes-a-traiter" className="scroll-mt-28">
               <PendingRequests
                 demandes={demandes}
+                monId={user?.id}
                 onAccept={handleAccept}
                 onValidateWithoutProof={handleValidateWithoutProof}
                 onReject={handleReject}
@@ -503,8 +432,20 @@ export default function ManagerDashboard() {
             onValidate={handleValidateProof}
             onReject={handleRejectProof}
           />
-        </>
-      )}
+
+          <ReasonModal
+            isOpen={Boolean(refus)}
+            title={refus?.type === "preuve" ? "Rejeter le justificatif" : "Refuser la demande"}
+            description={
+              refus?.type === "preuve"
+                ? "L'employé recevra cette raison et devra envoyer un nouveau justificatif."
+                : "L'employé recevra votre décision."
+            }
+            confirmLabel={refus?.type === "preuve" ? "Rejeter le justificatif" : "Refuser la demande"}
+            required={refus?.type === "preuve"}
+            onClose={() => setRefus(null)}
+            onConfirm={confirmerRefus}
+          />
 
       <MoneyFlow event={moneyFlow} onDone={() => setMoneyFlow(null)} />
     </div>

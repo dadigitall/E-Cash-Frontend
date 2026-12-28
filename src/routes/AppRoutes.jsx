@@ -8,6 +8,8 @@ import RegisterPage from "../pages/RegisterPage";
 
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import SupervisorDashboard from "../pages/dashboard/SupervisorDashboard";
+import RequesterDashboard from "../pages/dashboard/RequesterDashboard";
+import HistoriquePage from "../pages/dashboard/HistoriquePage";
 
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import DefinePasswordPage from "../pages/DefinePasswordPage";
@@ -36,7 +38,8 @@ export default function AppRoutes() {
       >
         {/* ROUTES COMMUNES / MANAGER */}
         <Route index element={<DashboardPage />} />
-        <Route path="historique" element={<DashboardPage />} />
+        <Route path="historique" element={<HistoriquePage />} />
+        <Route path="mes-demandes" element={<RequesterDashboard />} />
         <Route path="caisses" element={<CashboxesPage />} />
         <Route path="rapport" element={<Rapport />} />
         <Route path="utilisateurs" element={<Employee />} />
@@ -44,10 +47,7 @@ export default function AppRoutes() {
 
         {/* ROUTES SUPERVISEUR */}
         <Route path="superviseur" element={<SupervisorDashboard />} />
-        <Route
-          path="superviseur/historique"
-          element={<SupervisorDashboard />}
-        />
+        <Route path="superviseur/historique" element={<HistoriquePage />} />
         <Route path="superviseur/rapport" element={<Rapport />} />
         <Route path="superviseur/emprunts" element={<IntercashLoansPage />} />
       </Route>

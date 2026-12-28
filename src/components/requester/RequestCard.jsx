@@ -3,8 +3,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, Upload } from "lucide-react";
 
 import ProofUploadModal from "./ProofUploadModal";
-import { Amount, StatusPill, StatusStepper } from "../ui/Kit";
-import { formatDate, statutMeta } from "../ui/meta";
+import ProofViewerModal from "../manager/proofs/ProofViewerModal";
+import SuiviDemande from "../ui/SuiviDemande";
+import { Amount, Callout, StatusPill, StatusStepper } from "../ui/Kit";
+import { formatDate, preuvesDe, statutMeta } from "../ui/meta";
 import { accentBtnClass } from "../ui/styles";
 
 // Couleur du liseré gauche selon le statut
@@ -19,10 +21,15 @@ const LISERES = {
 
 export default function RequestCard({ request, onProofUploaded, index = 0 }) {
   const [showProofModal, setShowProofModal] = useState(false);
+  const [suiviOuvert, setSuiviOuvert] = useState(false);
+  const [preuveAffichee, setPreuveAffichee] = useState(null);
   const reduce = useReducedMotion();
 
   const meta = statutMeta(request.statut);
-  const peutDeposer = request.statut === "acceptee" || request.statut === "preuve_rejetee";
+  const refuse = request.statut === "preuve_rejetee";
+  const peutDeposer = request.statut === "acceptee" || refuse;
+  const preuves = preuvesDe(request);
+  const raison = preuves.at(-1)?.commentaire;
 
   return (
     <>
@@ -71,6 +78,12 @@ export default function RequestCard({ request, onProofUploaded, index = 0 }) {
           {meta.requester}
         </p>
 
+        {refuse && (
+          <Callout tone="danger" title="Votre justificatif a été refusé" className="mt-4">
+            {raison ? `Raison : ${raison}` : "Aucune raison n'a été précisée."} Envoyez-en un nouveau ci-dessous.
+          </Callout>
+        )}
+
         {peutDeposer && (
           <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-accent-soft/70 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-ink/80">
@@ -83,11 +96,30 @@ export default function RequestCard({ request, onProofUploaded, index = 0 }) {
               className={`group ${accentBtnClass} shrink-0`}
             >
               <Upload size={17} className="transition-transform group-hover:-translate-y-0.5" />
-              Déposer mon justificatif
+              {refuse ? "Renvoyer un justificatif" : "Déposer mon justificatif"}
             </motion.button>
           </div>
         )}
+
+        <button
+          type="button"
+          aria-expanded={suiviOuvert}
+          onClick={() => setSuiviOuvert((o) => !o)}
+          className="mt-4 text-sm font-semibold text-brand underline-offset-4 hover:underline"
+        >
+          {suiviOuvert ? "Masquer le suivi" : `Voir le suivi${preuves.length ? " et mes justificatifs" : ""}`}
+        </button>
+        {suiviOuvert && (
+          <div className="mt-3 border-t border-line pt-4">
+            <SuiviDemande demande={request} onVoir={setPreuveAffichee} />
+          </div>
+        )}
       </motion.article>
+
+      <ProofViewerModal
+        preuve={preuveAffichee && { ...preuveAffichee, demande: request }}
+        onClose={() => setPreuveAffichee(null)}
+      />
 
       <ProofUploadModal
         isOpen={showProofModal}

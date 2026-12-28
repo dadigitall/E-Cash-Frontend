@@ -10,8 +10,10 @@ import { Field } from "../ui/Field";
 import { heroGhostBtn, heroModal, heroPrimaryBtn, inputClass } from "../ui/styles";
 
 const TAILLE_MAX = 5 * 1024 * 1024; // limite du serveur
-const TAILLE_SANS_RETOUCHE = 1.5 * 1024 * 1024;
-const COTE_MAX = 2200; // pixels : largement assez pour lire un reçu
+// Beaucoup de serveurs refusent au-delà de 1 Mo (Nginx) ou 2 Mo (PHP) : les photos sont ramenées sous 900 Ko
+const TAILLE_PHOTO = 900 * 1024;
+// [plus grand côté en pixels, qualité JPEG], du plus net au plus léger
+const ESSAIS = [[2200, 0.85], [2000, 0.72], [1700, 0.65], [1400, 0.55]];
 
 // Les photos de téléphone dépassent souvent 5 Mo et le serveur ne lit pas le WEBP :
 // les images sont converties en JPEG allégé avant l'envoi. Les PDF partent tels quels.
@@ -23,7 +25,7 @@ async function preparerFichier(fichier) {
     return fichier;
   }
 
-  if (["image/jpeg", "image/png"].includes(fichier.type) && fichier.size <= TAILLE_SANS_RETOUCHE) {
+  if (["image/jpeg", "image/png"].includes(fichier.type) && fichier.size <= TAILLE_PHOTO) {
     return fichier;
   }
 
@@ -34,17 +36,21 @@ async function preparerFichier(fichier) {
     throw new Error("Ce format n'est pas pris en charge (HEIC par exemple). Choisissez une photo JPG ou PNG, ou un PDF.");
   }
 
-  const echelle = Math.min(1, COTE_MAX / Math.max(image.width, image.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(image.width * echelle);
-  canvas.height = Math.round(image.height * echelle);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff"; // fond blanc pour les images transparentes
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let blob = null;
+  for (const [cote, qualite] of ESSAIS) {
+    const echelle = Math.min(1, cote / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * echelle);
+    canvas.height = Math.round(image.height * echelle);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // fond blanc pour les images transparentes
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", qualite));
+    if (blob && blob.size <= TAILLE_PHOTO) break;
+  }
   image.close();
 
-  const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
   if (!blob || blob.size > TAILLE_MAX) {
     throw new Error("Impossible d'alléger cette image. Reprenez la photo ou envoyez un PDF.");
   }
@@ -110,7 +116,14 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
     } catch (err) {
       console.error(err);
 
-      setError(err.response?.data?.message ?? "Une erreur est survenue.");
+      const statut = err.response?.status;
+      if (statut === 413 || !err.response) {
+        // Un serveur qui refuse un fichier trop lourd coupe souvent sans explication
+        setError("L'envoi a été interrompu. Vérifiez votre connexion ; avec un PDF, essayez plutôt une photo du reçu.");
+      } else {
+        const details = Object.values(err.response.data?.errors ?? {}).flat()[0];
+        setError(details ?? err.response.data?.message ?? `Une erreur est survenue (code ${statut}).`);
+      }
     } finally {
       setLoading(false);
     }
@@ -160,6 +173,12 @@ export default function ProofUploadModal({ isOpen, onClose, request, onSuccess }
         </ModalHeader>
 
         <ModalBody className="space-y-5">
+          {request?.statut === "preuve_rejetee" && (
+            <Callout tone="warning" title="Nouvel envoi après un refus">
+              {request.preuve?.commentaire ? `Raison du refus : ${request.preuve.commentaire}` : "Envoyez une pièce lisible et complète."}
+            </Callout>
+          )}
+
           <Field
             label="Montant réellement dépensé"
             emoji="💵"

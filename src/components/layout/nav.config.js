@@ -21,6 +21,13 @@ export const MENUS = {
       end: true,
     },
     {
+      to: "/dashboard/mes-demandes",
+      label: "Mes demandes",
+      emoji: "🧾",
+      description: "Vos propres demandes de fonds et vos justificatifs.",
+      icon: Receipt,
+    },
+    {
       to: "/dashboard/caisses",
       label: "Caisses",
       emoji: "💰",
@@ -45,7 +52,7 @@ export const MENUS = {
       to: "/dashboard/historique",
       label: "Historique",
       emoji: "🗂️",
-      description: "Toutes les demandes déjà traitées.",
+      description: "Chaque demande, ses justificatifs et le journal complet.",
       icon: History,
     },
     {
@@ -83,7 +90,7 @@ export const MENUS = {
       to: "/dashboard/superviseur/historique",
       label: "Historique",
       emoji: "🗂️",
-      description: "Toutes les demandes des employés, toutes entreprises.",
+      description: "Chaque demande, ses justificatifs et le journal complet.",
       icon: History,
     },
     {

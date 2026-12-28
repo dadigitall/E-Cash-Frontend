@@ -204,3 +204,6 @@ export const formatDateHeure = (d) =>
         minute: "2-digit",
       })
     : "—";
+
+// Tous les justificatifs d'une demande (refusés compris)
+export const preuvesDe = (demande) => demande.preuves ?? (demande.preuve ? [demande.preuve] : []);

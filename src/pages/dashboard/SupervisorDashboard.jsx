@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 
 import api from "../../services/api";
 import { Reveal } from "../../components/ui/DashboardKit";
@@ -9,7 +8,6 @@ import DashboardHeader from "../../components/Supervisor/dashboard/DashboardHead
 import KPIGrid from "../../components/Supervisor/stats/KPIGrid";
 import DashboardFilters from "../../components/Supervisor/filters/DashboardFilters";
 import RequestsTable from "../../components/Supervisor/requests/RequestsTable";
-import SupervisorHistory from "../../components/Supervisor/history/SupervisorHistory";
 
 // Libellés du filtre « Période » → valeur attendue par l'API
 const PERIODES = {
@@ -24,24 +22,9 @@ export default function SupervisorDashboard() {
   // Le superviseur voit les deux entreprises : thème neutre
   useForceNeutralTheme();
 
-  const location = useLocation();
-
-  const isHistorique =
-    location.pathname === "/dashboard/superviseur/historique";
-
   const [caisses, setCaisses] = useState([]);
   const [stats, setStats] = useState({});
   const [demandes, setDemandes] = useState([]);
-
-  const [historique, setHistorique] = useState([]);
-  const [historiquePage, setHistoriquePage] = useState(1);
-
-  const [historiquePagination, setHistoriquePagination] = useState({
-    current_page: 1,
-    last_page: 1,
-    per_page: 10,
-    total: 0,
-  });
 
   const [entreprise, setEntreprise] = useState("Toutes");
   const [periode, setPeriode] = useState("Ce mois");
@@ -91,32 +74,9 @@ export default function SupervisorDashboard() {
     }
   }
 
-  async function fetchHistorique(page = 1) {
-    try {
-      const response = await api.get(`/demandes/historique?page=${page}`);
-
-      setHistorique(response.data?.data ?? []);
-
-      setHistoriquePagination({
-        current_page: response.data?.current_page ?? 1,
-        last_page: response.data?.last_page ?? 1,
-        per_page: response.data?.per_page ?? 10,
-        total: response.data?.total ?? 0,
-      });
-
-      setHistoriquePage(response.data?.current_page ?? 1);
-    } catch (error) {
-      console.error("Erreur récupération historique superviseur :", error);
-    }
-  }
-
   useEffect(() => {
-    if (isHistorique) {
-      fetchHistorique();
-    } else {
-      fetchDashboard();
-    }
-  }, [isHistorique, periode, entrepriseId]);
+    fetchDashboard();
+  }, [periode, entrepriseId]);
 
   const filteredCaisses = caisses.filter((caisse) => {
     if (entreprise === "Toutes") {
@@ -142,19 +102,8 @@ export default function SupervisorDashboard() {
 
   return (
     <div className="space-y-8">
-      <DashboardHeader historique={isHistorique} />
+      <DashboardHeader />
 
-      {isHistorique ? (
-        <Reveal>
-          <SupervisorHistory
-            demandes={historique}
-            pagination={historiquePagination}
-            currentPage={historiquePage}
-            onPageChange={fetchHistorique}
-          />
-        </Reveal>
-      ) : (
-        <>
           <KPIGrid
             stats={{
               ...stats,
@@ -181,8 +130,6 @@ export default function SupervisorDashboard() {
           <Reveal delay={0.36}>
             <RequestsTable demandes={demandesVisibles} />
           </Reveal>
-        </>
-      )}
     </div>
   );
 }

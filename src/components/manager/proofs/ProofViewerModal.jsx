@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { Check, Download, X, XCircle } from "lucide-react";
 
@@ -46,8 +47,13 @@ export default function ProofViewerModal({
         setType(res.data.type || "");
         setUrl(objectUrl);
       })
-      .catch(() => {
-        if (!annule) setErreur("Impossible de charger la preuve.");
+      .catch((err) => {
+        if (annule) return;
+        setErreur(
+          err.response?.status === 404
+            ? "Le fichier de ce justificatif est introuvable sur le serveur."
+            : "Impossible de charger la preuve.",
+        );
       })
       .finally(() => {
         if (!annule) setLoading(false);
@@ -93,7 +99,7 @@ export default function ProofViewerModal({
   const estPdf = type === "application/pdf";
   const demande = preuve.demande ?? {};
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -149,9 +155,11 @@ export default function ProofViewerModal({
               📝 Estimé : <span className="num">{fcfa(demande.montant_estime)} FCFA</span>
             </span>
           )}
-          <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-800 ring-1 ring-sky-200">
-            ✔️ Vérifiez : date, montant total, nom du fournisseur
-          </span>
+          {onValidate && (
+            <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-800 ring-1 ring-sky-200">
+              ✔️ Vérifiez : date, montant total, nom du fournisseur
+            </span>
+          )}
         </div>
 
         {/* Contenu */}
@@ -216,6 +224,7 @@ export default function ProofViewerModal({
           </div>
         )}
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }
