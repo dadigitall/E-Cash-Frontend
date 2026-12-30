@@ -41,6 +41,8 @@ export default function RequesterDashboard() {
   const [showForm, setShowForm] = useState(false);
   const [requests, setRequests] = useState([]);
   const [chargement, setChargement] = useState(true);
+  // Donné par le serveur : une demande en cours par personne, par entreprise pour la secrétaire
+  const [enCours, setEnCours] = useState(null);
   const [requestsPagination, setRequestsPagination] = useState({
     current_page: 1,
     last_page: 1,
@@ -52,8 +54,8 @@ export default function RequesterDashboard() {
   const [moneyEvent, clearMoneyEvent] = useAcceptedCelebration(requests, user?.id);
 
   const prenom = user?.name?.split(" ")[0];
-  const activeCount = requests.filter((r) => ACTIVE_STATUSES.includes(r.statut)).length;
-  const hasActiveRequest = activeCount > 0;
+  const activeCount = enCours?.nombre ?? requests.filter((r) => ACTIVE_STATUSES.includes(r.statut)).length;
+  const peutCreer = enCours?.peutCreer ?? activeCount === 0;
   const terminees = requests.filter((r) => r.statut === "terminee").length;
   const salut = salutation();
 
@@ -66,6 +68,14 @@ export default function RequesterDashboard() {
       const response = await api.get(`/demandes/mes-demandes?page=${page}`);
 
       setRequests(Array.isArray(response.data) ? response.data : (response.data.data ?? []));
+
+      if (response.data.peut_creer !== undefined) {
+        setEnCours({
+          nombre: response.data.en_cours,
+          entreprises: response.data.entreprises_en_cours,
+          peutCreer: response.data.peut_creer,
+        });
+      }
 
       if (response.data.data) {
         setRequestsPagination({
@@ -109,7 +119,7 @@ export default function RequesterDashboard() {
               : "Demandez des fonds et justifiez vos dépenses"
           }
         >
-          {!hasActiveRequest && !showForm && (
+          {peutCreer && !showForm && (
             <motion.button
               type="button"
               onClick={() => setShowForm(true)}
@@ -162,16 +172,25 @@ export default function RequesterDashboard() {
             transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
             className="overflow-hidden"
           >
-            <NewRequestForm onClose={() => setShowForm(false)} onAddRequest={addRequest} />
+            <NewRequestForm
+              entreprisesEnCours={enCours?.entreprises}
+              onClose={() => setShowForm(false)}
+              onAddRequest={addRequest}
+            />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {hasActiveRequest && !showForm && (
+      {!peutCreer && !showForm && (
         <Reveal delay={0.15}>
-          <Callout tone="warning" emoji="⏳" title="Une demande est déjà en cours">
-            Vous pourrez créer une nouvelle demande lorsque celle-ci sera terminée ou refusée.
-            Suivez sa progression ci-dessous.
+          <Callout
+            tone="warning"
+            emoji="⏳"
+            title={enCours?.entreprises?.length > 1 ? "Une demande est en cours pour chaque entreprise" : "Une demande est déjà en cours"}
+          >
+            {enCours?.entreprises?.length > 1
+              ? "Vous pourrez en créer une nouvelle dès que l'une d'elles sera terminée ou refusée."
+              : "Vous pourrez créer une nouvelle demande lorsque celle-ci sera terminée ou refusée. Suivez sa progression ci-dessous."}
           </Callout>
         </Reveal>
       )}

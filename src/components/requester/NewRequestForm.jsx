@@ -23,7 +23,7 @@ const SUGGESTIONS = [
 
 const MOTIF_MAX = 255;
 
-export default function NewRequestForm({ onClose, onAddRequest }) {
+export default function NewRequestForm({ entreprisesEnCours = [], onClose, onAddRequest }) {
   const [motif, setMotif] = useState("");
   const [montantEstime, setMontantEstime] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -193,19 +193,21 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
             label="Entreprise"
             emoji="🏢"
             required
-            hint="Pour quelle entreprise est cette dépense ? Sa caisse sera utilisée."
+            hint="Pour quelle entreprise est cette dépense ? Sa caisse sera utilisée. Une demande en cours à la fois par entreprise."
             error={erreurEntreprise}
           >
             <div role="radiogroup" aria-label="Entreprise" className="grid gap-3">
               {entreprises.map((ent) => {
                 const cle = companyFromName(ent.nom);
                 const choisie = String(ent.id) === String(entrepriseId);
+                const occupee = entreprisesEnCours.some((id) => String(id) === String(ent.id));
                 return (
                   <button
                     key={ent.id}
                     type="button"
                     role="radio"
                     aria-checked={choisie}
+                    disabled={occupee}
                     data-company={cle ?? undefined}
                     onClick={() => {
                       setEntrepriseId(ent.id);
@@ -213,10 +215,11 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
                     }}
                     className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition active:scale-[0.98] ${
                       choisie ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand/40"
-                    }`}
+                    } disabled:cursor-not-allowed disabled:bg-canvas disabled:opacity-60 disabled:hover:border-line`}
                   >
                     {cle ? <CompanyLogo companyKey={cle} size={34} /> : <span aria-hidden className="text-xl">🏢</span>}
                     <span className="font-semibold text-ink">{ent.nom}</span>
+                    {occupee && <span className="ml-auto text-xs text-muted">⏳ demande en cours</span>}
                     {choisie && <Check size={18} className="ml-auto text-brand" />}
                   </button>
                 );
