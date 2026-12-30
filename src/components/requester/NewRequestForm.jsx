@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2, Send, X } from "lucide-react";
+import { Check, Loader2, Send, X } from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -8,7 +8,7 @@ import { CompanyLogo, fcfa } from "../ui/DashboardKit";
 import { Callout, EmojiBadge } from "../ui/Kit";
 import { Field } from "../ui/Field";
 import { ghostBtnClass, inputClass, primaryBtnClass } from "../ui/styles";
-import { companyFromName } from "../../theme/companies";
+import { companyFromName, normaliser } from "../../theme/companies";
 
 /* Motifs fréquents : un clic remplit le champ */
 const SUGGESTIONS = [
@@ -30,18 +30,37 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
   const [erreur, setErreur] = useState("");
   const { auth } = useAuth();
 
+  // La secrétaire tient les deux caisses : elle choisit l'entreprise de chaque demande
+  const choixEntreprise = normaliser(auth?.role ?? auth?.user?.role) === "gestionnaire";
+  const [entreprises, setEntreprises] = useState([]);
+  const [entrepriseId, setEntrepriseId] = useState("");
+  const [erreurEntreprise, setErreurEntreprise] = useState("");
+
+  useEffect(() => {
+    if (!choixEntreprise) return;
+    api
+      .get("/entreprises")
+      .then((res) => setEntreprises(res.data))
+      .catch(() => setErreurEntreprise("Impossible de charger les entreprises. Fermez le formulaire puis réessayez."));
+  }, [choixEntreprise]);
+
   const nomEntreprise = auth?.user?.entreprise?.nom ?? "";
   const cleEntreprise = companyFromName(nomEntreprise);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setErreur("");
+    if (choixEntreprise && !entrepriseId) {
+      setErreurEntreprise("Choisissez l'entreprise de cette demande.");
+      return;
+    }
     setEnvoi(true);
 
     try {
       const response = await api.post("/demandes", {
         motif,
         montant_estime: montantEstime,
+        ...(choixEntreprise && { entreprise_id: entrepriseId }),
       });
 
       onAddRequest(response.data);
@@ -71,7 +90,9 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
           <div>
             <h2 className="font-display text-2xl font-bold tracking-tight text-ink">Nouvelle demande de fonds</h2>
             <p className="mt-1 text-sm text-muted">
-              Décrivez votre besoin : le gestionnaire reçoit la demande immédiatement et vous répond ici.
+              {choixEntreprise
+                ? "Choisissez l'entreprise concernée, puis traitez la demande depuis le tableau de bord."
+                : "Décrivez votre besoin : le gestionnaire reçoit la demande immédiatement et vous répond ici."}
             </p>
           </div>
         </div>
@@ -167,6 +188,42 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
             )}
           </Field>
 
+          {choixEntreprise ? (
+          <Field
+            label="Entreprise"
+            emoji="🏢"
+            required
+            hint="Pour quelle entreprise est cette dépense ? Sa caisse sera utilisée."
+            error={erreurEntreprise}
+          >
+            <div role="radiogroup" aria-label="Entreprise" className="grid gap-3">
+              {entreprises.map((ent) => {
+                const cle = companyFromName(ent.nom);
+                const choisie = String(ent.id) === String(entrepriseId);
+                return (
+                  <button
+                    key={ent.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={choisie}
+                    data-company={cle ?? undefined}
+                    onClick={() => {
+                      setEntrepriseId(ent.id);
+                      setErreurEntreprise("");
+                    }}
+                    className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition active:scale-[0.98] ${
+                      choisie ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand/40"
+                    }`}
+                  >
+                    {cle ? <CompanyLogo companyKey={cle} size={34} /> : <span aria-hidden className="text-xl">🏢</span>}
+                    <span className="font-semibold text-ink">{ent.nom}</span>
+                    {choisie && <Check size={18} className="ml-auto text-brand" />}
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+          ) : (
           <Field
             label="Entreprise"
             emoji="🏢"
@@ -187,10 +244,13 @@ export default function NewRequestForm({ onClose, onAddRequest }) {
               <span className="ml-auto text-xs text-muted">🔒 automatique</span>
             </div>
           </Field>
+          )}
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted">📣 Le gestionnaire sera notifié dès l'envoi.</p>
+          <p className="text-xs text-muted">
+            {choixEntreprise ? "🗂️ La demande apparaîtra sur votre tableau de bord." : "📣 Le gestionnaire sera notifié dès l'envoi."}
+          </p>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <button type="button" onClick={onClose} className={ghostBtnClass}>
               Annuler

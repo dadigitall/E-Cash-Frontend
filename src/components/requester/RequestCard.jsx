@@ -5,7 +5,7 @@ import { CalendarDays, Upload } from "lucide-react";
 import ProofUploadModal from "./ProofUploadModal";
 import ProofViewerModal from "../manager/proofs/ProofViewerModal";
 import SuiviDemande from "../ui/SuiviDemande";
-import { Amount, Callout, StatusPill, StatusStepper } from "../ui/Kit";
+import { Amount, Callout, CompanyChip, StatusPill, StatusStepper } from "../ui/Kit";
 import { formatDate, preuvesDe, statutMeta } from "../ui/meta";
 import { accentBtnClass } from "../ui/styles";
 
@@ -56,10 +56,13 @@ export default function RequestCard({ request, onProofUploaded, index = 0 }) {
               <h3 className="break-words font-display text-lg font-bold leading-snug text-ink">
                 {request.motif}
               </h3>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-                <CalendarDays size={14} />
-                Demandée le {formatDate(request.created_at, { day: "numeric", month: "long", year: "numeric" })}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                <span className="flex items-center gap-1.5">
+                  <CalendarDays size={14} />
+                  Demandée le {formatDate(request.created_at, { day: "numeric", month: "long", year: "numeric" })}
+                </span>
+                {request.entreprise?.nom && <CompanyChip nom={request.entreprise.nom} size={18} />}
+              </div>
             </div>
           </div>
 
